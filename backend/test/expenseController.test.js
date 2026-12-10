@@ -3,7 +3,7 @@ const test = require('node:test');
 const pool = require('../db');
 const { createExpense, getExpenses, deleteExpense } = require('../controllers/expenseController');
 
-async function callHandler(handler, { body = {}, params = {}, user = { id: 17 } } = {}) {
+async function callHandler(handler, { body = {}, params = {}, user = { userId: 17 } } = {}) {
   const result = { statusCode: 200, body: undefined };
   const response = {
     status(code) {
@@ -65,7 +65,7 @@ test('expense fetch is scoped to the authenticated user', async () => {
     return [[{ id: 4, amount: '12.00', description: 'Bus', category: 'Travel', createdAt: new Date() }]];
   });
   try {
-    const result = await callHandler(getExpenses, { user: { id: 22 } });
+    const result = await callHandler(getExpenses, { user: { userId: 22 } });
     assert.equal(result.statusCode, 200);
     assert.equal(result.body.expenses.length, 1);
     assert.match(query.sql, /WHERE userId = \?/);
@@ -83,13 +83,13 @@ test('expense deletion only targets the authenticated user and reports missing r
     return [{ affectedRows }];
   });
   try {
-    const deleted = await callHandler(deleteExpense, { params: { id: '31' }, user: { id: 22 } });
+    const deleted = await callHandler(deleteExpense, { params: { id: '31' }, user: { userId: 22 } });
     assert.equal(deleted.statusCode, 200);
     assert.deepEqual(queries[0].values, [31, 22]);
     assert.match(queries[0].sql, /WHERE id = \? AND userId = \?/);
 
     affectedRows = 0;
-    const missing = await callHandler(deleteExpense, { params: { id: '31' }, user: { id: 99 } });
+    const missing = await callHandler(deleteExpense, { params: { id: '31' }, user: { userId: 99 } });
     assert.equal(missing.statusCode, 404);
 
     const invalid = await callHandler(deleteExpense, { params: { id: 'not-an-id' } });

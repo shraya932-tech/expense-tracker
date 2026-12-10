@@ -43,11 +43,11 @@ async function createExpense(request, response) {
   try {
     const [insertResult] = await pool.execute(
       'INSERT INTO expenses (amount, description, category, userId) VALUES (?, ?, ?, ?)',
-      [amountText, description, category, request.user.id]
+      [amountText, description, category, request.user.userId]
     );
     const [rows] = await pool.execute(
       'SELECT id, amount, description, category, createdAt FROM expenses WHERE id = ? AND userId = ? LIMIT 1',
-      [insertResult.insertId, request.user.id]
+      [insertResult.insertId, request.user.userId]
     );
     if (rows.length === 0) {
       return response.status(500).json({ message: 'Internal server error' });
@@ -65,7 +65,7 @@ async function getExpenses(request, response) {
   try {
     const [expenses] = await pool.execute(
       'SELECT id, amount, description, category, createdAt FROM expenses WHERE userId = ? ORDER BY createdAt DESC, id DESC',
-      [request.user.id]
+      [request.user.userId]
     );
     return response.status(200).json({ expenses });
   } catch (error) {
@@ -82,7 +82,7 @@ async function deleteExpense(request, response) {
   try {
     const [result] = await pool.execute(
       'DELETE FROM expenses WHERE id = ? AND userId = ?',
-      [expenseId, request.user.id]
+      [expenseId, request.user.userId]
     );
     if (result.affectedRows === 0) {
       return response.status(404).json({ message: 'Expense not found' });

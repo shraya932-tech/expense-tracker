@@ -89,6 +89,11 @@
         form.reset();
         window.setTimeout(() => { window.location.href = 'login.html'; }, 1000);
       } else {
+        if (typeof result.token !== 'string' || !result.token) {
+          showMessage('The server did not return an authentication token. Please try again.', 'error');
+          return;
+        }
+        sessionStorage.setItem('expenseTrackerToken', result.token);
         window.location.href = 'dashboard.html';
       }
     } catch {

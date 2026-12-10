@@ -1,6 +1,6 @@
 const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
 const pool = require('../db');
-const { clearSessionCookie, setSessionCookie } = require('../session');
 
 const saltRounds = 10;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -83,9 +83,17 @@ async function login(request, response) {
     if (!isAuthorized) {
       return response.status(401).json({ message: 'User not authorized' });
     }
-    setSessionCookie(response, user.id);
+    const token = jwt.sign(
+      { userId: user.id },
+      process.env.JWT_SECRET,
+      {
+        algorithm: 'HS256',
+        expiresIn: process.env.JWT_EXPIRES_IN || '1h'
+      }
+    );
     return response.status(200).json({
       message: 'User login successful',
+      token,
       user: { id: user.id, name: user.name, email: user.email }
     });
   } catch (error) {
@@ -95,11 +103,16 @@ async function login(request, response) {
 }
 
 function currentUser(request, response) {
-  return response.status(200).json({ user: request.user });
+  return response.status(200).json({
+    user: {
+      id: request.user.userId,
+      name: request.user.name,
+      email: request.user.email
+    }
+  });
 }
 
 function logout(request, response) {
-  clearSessionCookie(response);
   return response.status(200).json({ message: 'Logged out successfully' });
 }
 

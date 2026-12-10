@@ -1,9 +1,21 @@
 const pool = require('../db');
-const { getSessionUserId } = require('../session');
+const jwt = require('jsonwebtoken');
 
 async function authenticate(request, response, next) {
-  const userId = getSessionUserId(request);
-  if (!userId) {
+  const authorization = request.get('authorization') || '';
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+  if (!match) {
+    return response.status(401).json({ message: 'Unauthorized' });
+  }
+
+  let userId;
+  try {
+    const payload = jwt.verify(match[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    if (!payload || typeof payload !== 'object' || !Number.isSafeInteger(payload.userId) || payload.userId < 1) {
+      return response.status(401).json({ message: 'Unauthorized' });
+    }
+    userId = payload.userId;
+  } catch {
     return response.status(401).json({ message: 'Unauthorized' });
   }
 
@@ -15,7 +27,11 @@ async function authenticate(request, response, next) {
     if (users.length === 0) {
       return response.status(401).json({ message: 'Unauthorized' });
     }
-    request.user = users[0];
+    request.user = {
+      userId: Number(users[0].id),
+      name: users[0].name,
+      email: users[0].email
+    };
     return next();
   } catch (error) {
     console.error('Authentication lookup failed:', error.message);

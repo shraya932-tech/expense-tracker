@@ -1,10 +1,17 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const jwt = require('jsonwebtoken');
+process.env.JWT_SECRET = 'test-secret-with-sufficient-length-for-hmac';
 const pool = require('../db');
 const { authenticate } = require('../middleware/authMiddleware');
-const { createSessionToken, SESSION_COOKIE_NAME } = require('../session');
 
-async function callMiddleware(request) {
+async function callMiddleware(authorization) {
+  const request = {
+    headers: authorization ? { authorization } : {},
+    get(name) {
+      return this.headers[name.toLowerCase()];
+    }
+  };
   const result = { statusCode: undefined, body: undefined, user: undefined, nextCalled: false };
   const response = {
     status(code) {
@@ -29,34 +36,36 @@ function mockQueries(implementation) {
   return () => { pool.execute = originalExecute; };
 }
 
-test('unauthenticated requests are rejected before database access', async () => {
-  let queryCount = 0;
+test('missing, malformed, invalid and expired bearer tokens return 401', async () => {
+  let queries = 0;
   const restore = mockQueries(async () => {
-    queryCount += 1;
+    queries += 1;
     return [[]];
   });
   try {
-    const result = await callMiddleware({ headers: {} });
-    assert.equal(result.statusCode, 401);
-    assert.equal(result.body.message, 'Unauthorized');
-    assert.equal(queryCount, 0);
+    const expiredToken = jwt.sign({ userId: 17 }, process.env.JWT_SECRET, { expiresIn: -1 });
+    for (const header of [undefined, 'Basic abc', 'Bearer invalid', `Bearer ${expiredToken}`]) {
+      const result = await callMiddleware(header);
+      assert.equal(result.statusCode, 401);
+      assert.equal(result.body.message, 'Unauthorized');
+    }
+    assert.equal(queries, 0);
   } finally {
     restore();
   }
 });
 
-test('valid signed sessions resolve a user from the database', async () => {
+test('a valid bearer token resolves req.user.userId from the verified claim', async () => {
   let query;
   const restore = mockQueries(async (sql, values) => {
     query = { sql, values };
     return [[{ id: 17, name: 'Test User', email: 'test@example.com' }]];
   });
   try {
-    const result = await callMiddleware({
-      headers: { cookie: `${SESSION_COOKIE_NAME}=${createSessionToken(17)}` }
-    });
+    const token = jwt.sign({ userId: 17 }, process.env.JWT_SECRET, { expiresIn: '1h' });
+    const result = await callMiddleware(`Bearer ${token}`);
     assert.equal(result.nextCalled, true);
-    assert.deepEqual(result.user, { id: 17, name: 'Test User', email: 'test@example.com' });
+    assert.deepEqual(result.user, { userId: 17, name: 'Test User', email: 'test@example.com' });
     assert.match(query.sql, /WHERE id = \?/);
     assert.deepEqual(query.values, [17]);
   } finally {

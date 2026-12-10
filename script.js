@@ -2,6 +2,7 @@
   const form = document.getElementById('expenseForm');
   if (!form) return;
 
+  const tokenStorageKey = 'expenseTrackerToken';
   const dashboardMessage = document.getElementById('dashboardMessage');
   const expenseMessage = document.getElementById('expenseMessage');
   const descriptionInput = document.getElementById('expenseDescription');
@@ -75,16 +76,33 @@
     }
   }
 
-  function redirectIfUnauthorized(response) {
-    if (response.status !== 401) return false;
-    window.location.replace('login.html');
-    return true;
+  async function authorizedFetch(url, options = {}) {
+    const token = sessionStorage.getItem(tokenStorageKey);
+    if (!token) {
+      window.location.replace('login.html');
+      return null;
+    }
+
+    const response = await fetch(url, {
+      ...options,
+      credentials: 'omit',
+      headers: {
+        ...options.headers,
+        Authorization: `Bearer ${token}`
+      }
+    });
+    if (response.status === 401) {
+      sessionStorage.removeItem(tokenStorageKey);
+      window.location.replace('login.html');
+      return null;
+    }
+    return response;
   }
 
   async function loadExpenses() {
     try {
-      const response = await fetch('/api/expenses', { credentials: 'same-origin' });
-      if (redirectIfUnauthorized(response)) return false;
+      const response = await authorizedFetch('/api/expenses');
+      if (!response) return false;
       const result = await parseResponse(response);
       if (!response.ok) {
         showMessage(dashboardMessage, result.message || 'Could not load expenses.', 'error');
@@ -103,11 +121,10 @@
     if (!window.confirm(`Delete "${expense.description}"? This cannot be undone.`)) return;
     button.disabled = true;
     try {
-      const response = await fetch(`/api/expenses/${encodeURIComponent(expense.id)}`, {
-        method: 'DELETE',
-        credentials: 'same-origin'
+      const response = await authorizedFetch(`/api/expenses/${encodeURIComponent(expense.id)}`, {
+        method: 'DELETE'
       });
-      if (redirectIfUnauthorized(response)) return;
+      if (!response) return;
       const result = await parseResponse(response);
       if (!response.ok) {
         showMessage(expenseMessage, result.message || 'Could not delete the expense.', 'error');
@@ -137,13 +154,12 @@
     submitButton.disabled = true;
     submitButton.textContent = 'Saving…';
     try {
-      const response = await fetch('/api/expenses', {
+      const response = await authorizedFetch('/api/expenses', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount: amount.toFixed(2), description, category })
       });
-      if (redirectIfUnauthorized(response)) return;
+      if (!response) return;
       const result = await parseResponse(response);
       if (!response.ok) {
         showMessage(expenseMessage, result.message || 'Could not add the expense.', 'error');
@@ -161,30 +177,15 @@
     }
   });
 
-  logoutButton.addEventListener('click', async () => {
-    logoutButton.disabled = true;
-    try {
-      const response = await fetch('/api/auth/logout', {
-        method: 'POST',
-        credentials: 'same-origin'
-      });
-      const result = await parseResponse(response);
-      if (!response.ok) {
-        showMessage(dashboardMessage, result.message || 'Could not log out. Please try again.', 'error');
-        logoutButton.disabled = false;
-        return;
-      }
-      window.location.replace('login.html');
-    } catch {
-      showMessage(dashboardMessage, 'Unable to log out while the server is unreachable.', 'error');
-      logoutButton.disabled = false;
-    }
+  logoutButton.addEventListener('click', () => {
+    sessionStorage.removeItem(tokenStorageKey);
+    window.location.replace('login.html');
   });
 
   async function initializeDashboard() {
     try {
-      const response = await fetch('/api/auth/me', { credentials: 'same-origin' });
-      if (redirectIfUnauthorized(response)) return;
+      const response = await authorizedFetch('/api/auth/me');
+      if (!response) return;
       const result = await parseResponse(response);
       if (!response.ok) {
         showMessage(dashboardMessage, result.message || 'Could not verify your account.', 'error');

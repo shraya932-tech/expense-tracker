@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+process.env.JWT_SECRET = 'test-secret-with-sufficient-length-for-hmac';
+process.env.JWT_EXPIRES_IN = '1h';
 const pool = require('../db');
 const { signup, login } = require('../controllers/authController');
 
@@ -94,8 +97,10 @@ test('login distinguishes unknown users and incorrect passwords without returnin
     assert.equal(success.body.message, 'User login successful');
     assert.deepEqual(success.body.user, { id: 3, name: 'Test User', email: 'test@example.com' });
     assert.equal(JSON.stringify(success.body).includes(passwordHash), false);
-    assert.match(success['set-cookie'], /HttpOnly/);
-    assert.match(success['set-cookie'], /SameSite=Lax/);
+    const tokenPayload = jwt.verify(success.body.token, process.env.JWT_SECRET);
+    assert.equal(tokenPayload.userId, 3);
+    assert.ok(tokenPayload.exp - tokenPayload.iat <= 3600);
+    assert.equal(success['set-cookie'], undefined);
   } finally {
     restore();
   }
