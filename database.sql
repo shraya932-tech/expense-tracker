@@ -1,0 +1,27 @@
+CREATE DATABASE IF NOT EXISTS expense_tracker
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE expense_tracker;
+
+CREATE TABLE IF NOT EXISTS users (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  password VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_users_email (email)
+);
+
+CREATE TABLE IF NOT EXISTS expenses (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  amount DECIMAL(10, 2) NOT NULL,
+  description VARCHAR(500) NOT NULL,
+  category VARCHAR(32) NOT NULL,
+  userId INT UNSIGNED NOT NULL,
+  createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_expenses_user_created (userId, createdAt),
+  CONSTRAINT fk_expenses_user FOREIGN KEY (userId) REFERENCES users (id) ON DELETE CASCADE
+);

@@ -1,0 +1,19 @@
+{
+  "name": "ledgerly-expense-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A simple expense tracker with MySQL-backed signup and login.",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mysql2": "^3.12.0"
+  }
+}

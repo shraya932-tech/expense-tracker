@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Log in | Ledgerly</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="auth-page">
+  <main class="auth-layout">
+    <section class="auth-intro" aria-label="About Ledgerly">
+      <a class="brand brand-light" href="index.html"><span class="brand-mark">L</span> ledgerly</a>
+      <div class="intro-copy">
+        <p class="eyebrow">A clearer view of your money</p>
+        <h1>Make every<br>day add up.</h1>
+        <p>Pick up where you left off and keep your spending in perspective.</p>
+      </div>
+      <p class="intro-footnote">Simple, thoughtful tools for your financial life.</p>
+    </section>
+
+    <section class="auth-panel">
+      <div class="mobile-brand"><a class="brand" href="index.html"><span class="brand-mark">L</span> ledgerly</a></div>
+      <div class="auth-card">
+        <p class="eyebrow">WELCOME BACK</p>
+        <h2>Log in to Ledgerly</h2>
+        <p class="muted">Your spending overview is right where you left it.</p>
+        <div class="notice" id="formMessage" role="status" aria-live="polite" hidden></div>
+        <form id="loginForm" novalidate>
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+          <label for="password">Password</label>
+          <div class="password-field">
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+            <button class="password-toggle" type="button" data-password-toggle="password" aria-label="Show password">Show</button>
+          </div>
+          <button class="button button-primary button-full" id="submitButton" type="submit">Log in</button>
+        </form>
+        <p class="auth-switch">New to Ledgerly? <a href="index.html">Create an account</a></p>
+      </div>
+      <p class="panel-footer">Your information stays yours.</p>
+    </section>
+  </main>
+  <script src="auth.js"></script>
+</body>
+</html>
