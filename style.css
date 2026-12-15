@@ -78,6 +78,9 @@ input:focus, select:focus { border-color: #8e82e5; box-shadow: 0 0 0 3px rgba(10
 .topbar-actions { display: flex; align-items: center; gap: 18px; }
 .user-greeting { color: #60697d; font-size: 13px; }
 .dashboard-main { width: min(1180px, calc(100% - 48px)); margin: 46px auto 36px; }
+.premium-notice { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; border: 1px solid #d5efdf; border-radius: 12px; padding: 16px 20px; color: #236b45; background: linear-gradient(110deg, #f1fbf4, #fff); box-shadow: 0 5px 20px rgba(35, 107, 69, .06); }
+.premium-notice-icon { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border-radius: 11px; color: #26734b; background: #dff5e7; font-size: 19px; }
+.premium-notice h2 { margin: 0; font-size: clamp(17px, 2.4vw, 22px); letter-spacing: -.4px; }
 .dashboard-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; margin-bottom: 30px; }
 .dashboard-heading h1 { margin: 0; font: 800 clamp(28px, 4vw, 38px)/1.2 'Segoe UI', Arial, sans-serif; letter-spacing: -1.5px; }
 .dashboard-heading .muted { margin: 9px 0 0; }
@@ -89,6 +92,12 @@ input:focus, select:focus { border-color: #8e82e5; box-shadow: 0 0 0 3px rgba(10
 .premium-kicker { color: var(--purple); font-size: 9px; font-weight: 800; letter-spacing: 1.1px; }
 .premium-card strong { color: var(--ink); font-size: 12px; }
 .premium-card .button { min-height: 38px; padding: 0 12px; font-size: 11px; white-space: nowrap; }
+.premium-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.leaderboard-card { margin-bottom: 22px; padding: 23px; }
+.leaderboard-card .section-title { margin-bottom: 16px; }
+.leaderboard-loading { margin: 14px 0; color: var(--muted); font-size: 13px; }
+.leaderboard-card td:last-child, .leaderboard-card th:last-child { text-align: right; }
+.leaderboard-card td:first-child { color: var(--purple); }
 .total-label, .total-caption { color: var(--muted); font-size: 12px; }
 .total-card strong { margin: 4px 0; font: 800 29px 'Segoe UI', Arial, sans-serif; letter-spacing: -.7px; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(270px, .75fr) minmax(0, 1.65fr); align-items: start; gap: 22px; }
@@ -149,7 +158,11 @@ td.amount-cell { color: #343b4e; font-weight: 700; }
   .dashboard-heading { align-items: stretch; flex-direction: column; gap: 18px; }
   .total-card { min-width: 0; }
   .dashboard-aside { width: 100%; }
+  .premium-card { align-items: stretch; flex-direction: column; }
+  .premium-actions { flex-direction: column; }
+  .premium-actions .button { width: 100%; }
   .expense-form-card, .expenses-card { padding: 18px 14px; }
+  .leaderboard-card { padding: 18px 14px; }
   .table-wrap { margin: 0 -7px; }
   th, td { padding-right: 8px; padding-left: 8px; }
   th { font-size: 9px; }

@@ -7,6 +7,7 @@ const pool = require('./db');
 const authRoutes = require('./routes/authRoutes');
 const expenseRoutes = require('./routes/expenseRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
+const premiumRoutes = require('./routes/premiumRoutes');
 const { ensurePaymentSchema } = require('./databaseMigrations');
 
 const app = express();
@@ -23,6 +24,7 @@ app.use(express.json({ limit: '10kb' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/premium', premiumRoutes);
 app.get('/api/health', async (request, response) => {
   try {
     await pool.query('SELECT 1');

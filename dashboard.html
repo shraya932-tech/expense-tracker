@@ -16,6 +16,10 @@
     </div>
   </header>
   <main class="dashboard-main">
+    <section class="premium-notice" id="premiumNotice" role="status" aria-live="polite" hidden>
+      <span class="premium-notice-icon" aria-hidden="true">✦</span>
+      <h2>You are a premium user now</h2>
+    </section>
     <section class="dashboard-heading">
       <div>
         <p class="eyebrow">YOUR OVERVIEW</p>
@@ -33,12 +37,43 @@
             <span class="premium-kicker">LEDGERLY PLUS</span>
             <strong id="premiumStatus">Premium membership</strong>
           </div>
-          <button class="button button-primary" id="premiumButton" type="button">Buy Premium Membership</button>
+          <div class="premium-actions">
+            <button class="button button-primary" id="premiumButton" type="button">Buy Premium Membership</button>
+            <button class="button button-outline" id="leaderboardButton" type="button">Show Leaderboard</button>
+          </div>
         </div>
       </div>
     </section>
 
     <div class="notice" id="dashboardMessage" role="status" aria-live="polite" hidden></div>
+    <section class="surface leaderboard-card" id="leaderboardSection" aria-labelledby="leaderboardTitle" hidden>
+      <div class="section-title">
+        <div>
+          <p class="eyebrow">PREMIUM INSIGHT</p>
+          <h2 id="leaderboardTitle">Expense leaderboard</h2>
+        </div>
+      </div>
+      <div class="notice" id="leaderboardMessage" role="status" aria-live="polite" hidden></div>
+      <p class="leaderboard-loading" id="leaderboardLoading" role="status" aria-live="polite" hidden>
+        Loading leaderboard…
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Rank</th>
+              <th scope="col">User name</th>
+              <th scope="col" class="amount-column">Total expenses</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardRows"></tbody>
+        </table>
+        <div class="empty-state" id="leaderboardEmpty" hidden>
+          <strong>No expenses yet</strong>
+          <p>Add expenses to populate the leaderboard.</p>
+        </div>
+      </div>
+    </section>
     <section class="dashboard-grid">
       <div class="surface expense-form-card">
         <div class="section-title">

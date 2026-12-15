@@ -119,6 +119,12 @@ The dashboard opens Cashfree's sandbox checkout. A verified successful payment m
 
 Before trying checkout, configure valid Cashfree sandbox keys and a `PREMIUM_AMOUNT` in `.env`, then restart the backend. A local database plus mocked SDK tests can validate the application without creating transactions; actual sandbox checkout requires valid Cashfree test credentials.
 
+## Premium status and leaderboard
+
+Premium status remains in the existing `users.is_premium` MySQL column. Each dashboard load calls `GET /api/auth/me`; the authenticated middleware reads the current value from MySQL, so premium visibility does not depend on browser storage and persists across refreshes and new logins.
+
+`GET /api/premium/leaderboard` requires a JWT and a premium account. The backend checks the membership value loaded from the database, then returns names, ranks, and totals from one `LEFT JOIN` / `GROUP BY` / `ORDER BY` aggregate over `users` and `expenses`. Users with no expenses appear with a zero total; the response also indicates whether any expense data exists. The browser renders the already sorted result and fetches it again whenever the leaderboard is opened, and after add/delete while it is open. Non-premium and unauthenticated callers receive `403` and `401`, respectively.
+
 To confirm the schema:
 
 ```sql
@@ -136,7 +142,7 @@ npm run build
 npm test
 ```
 
-The tests cover signup/login hashing and token claims, missing/invalid/expired JWTs, expense validation and scoping, payment amount configuration, order ownership, server-verified payment results, failed-payment handling, and idempotent membership activation. End-to-end Cashfree sandbox checkout also requires valid test credentials and `PREMIUM_AMOUNT` in `.env`.
+The tests cover signup/login hashing and token claims, missing/invalid/expired JWTs, expense validation and scoping, payment amount configuration, order ownership, server-verified payment results, failed-payment handling, idempotent membership activation, premium authorization, and leaderboard aggregation. End-to-end Cashfree sandbox checkout also requires valid test credentials and `PREMIUM_AMOUNT` in `.env`.
 
 ## GitHub
 
@@ -144,7 +150,7 @@ This repository already has an `origin` remote. To commit and push on the curren
 
 ```powershell
 git add .
-git commit -m "Integrate Cashfree payment gateway for premium membership"
+git commit -m "Implement persistent premium status and expense leaderboard"
 git push origin (git branch --show-current)
 git rev-parse HEAD
 ```

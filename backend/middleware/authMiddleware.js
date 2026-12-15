@@ -40,4 +40,11 @@ async function authenticate(request, response, next) {
   }
 }
 
-module.exports = { authenticate };
+function requirePremium(request, response, next) {
+  if (!request.user?.isPremium) {
+    return response.status(403).json({ message: 'Premium membership is required to view the leaderboard.' });
+  }
+  return next();
+}
+
+module.exports = { authenticate, requirePremium };

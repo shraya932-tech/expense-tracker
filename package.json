@@ -5,7 +5,7 @@
   "description": "A simple expense tracker with MySQL-backed signup and login.",
   "main": "backend/server.js",
   "scripts": {
-    "build": "node --check backend/server.js && node --check backend/databaseMigrations.js && node --check backend/cashfreeClient.js && node --check backend/controllers/authController.js && node --check backend/controllers/expenseController.js && node --check backend/controllers/paymentController.js && node --check backend/middleware/authMiddleware.js && node --check backend/routes/authRoutes.js && node --check backend/routes/expenseRoutes.js && node --check backend/routes/paymentRoutes.js && node --check auth.js && node --check script.js",
+    "build": "node --check backend/server.js && node --check backend/databaseMigrations.js && node --check backend/cashfreeClient.js && node --check backend/controllers/authController.js && node --check backend/controllers/expenseController.js && node --check backend/controllers/paymentController.js && node --check backend/controllers/premiumController.js && node --check backend/middleware/authMiddleware.js && node --check backend/routes/authRoutes.js && node --check backend/routes/expenseRoutes.js && node --check backend/routes/paymentRoutes.js && node --check backend/routes/premiumRoutes.js && node --check auth.js && node --check script.js",
     "start": "node backend/server.js",
     "dev": "node --watch backend/server.js",
     "test": "node --test"
