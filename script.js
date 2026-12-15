@@ -26,7 +26,26 @@
   const insightsSection = document.getElementById('insightsSection');
   const insightsLoading = document.getElementById('insightsLoading');
   const insightsText = document.getElementById('insightsText');
+  const reportsButton = document.getElementById('reportsButton');
+  const reportsSection = document.getElementById('reportsSection');
+  const reportDateInput = document.getElementById('reportDate');
+  const reportLoading = document.getElementById('reportLoading');
+  const reportResults = document.getElementById('reportResults');
+  const reportPeriodLabel = document.getElementById('reportPeriodLabel');
+  const reportTransactionRows = document.getElementById('reportTransactionRows');
+  const reportEmpty = document.getElementById('reportEmpty');
+  const reportEmptyTitle = document.getElementById('reportEmptyTitle');
+  const reportEmptyMessage = document.getElementById('reportEmptyMessage');
+  const reportRecordCount = document.getElementById('reportRecordCount');
+  const downloadReportButton = document.getElementById('downloadReportButton');
+  const downloadReportLabel = document.getElementById('downloadReportLabel');
+  const reportAccessNote = document.getElementById('reportAccessNote');
   let expenses = [];
+  let expensesReady = false;
+  let reportDataFailed = false;
+  let isPremiumAccount = false;
+  let reportPeriod = 'daily';
+  let reportView = 'all';
   let categoryPreviewTimer;
 
   function showMessage(element, text, type) {
@@ -81,6 +100,193 @@
     document.getElementById('expenseCount').textContent =
       `${expenses.length} ${expenses.length === 1 ? 'entry' : 'entries'}`;
     emptyState.hidden = expenses.length > 0;
+    if (!reportsSection.hidden) renderFinancialReport();
+  }
+
+  function formatReportDateInput(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function getReportDate() {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(reportDateInput.value);
+    if (!match) return null;
+    const [, yearText, monthText, dayText] = match;
+    const year = Number(yearText);
+    const month = Number(monthText);
+    const day = Number(dayText);
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+      ? date
+      : null;
+  }
+
+  function getReportRange() {
+    const selectedDate = getReportDate();
+    if (!selectedDate) return null;
+    const start = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+    let end;
+    if (reportPeriod === 'weekly') {
+      const daysSinceMonday = (start.getDay() + 6) % 7;
+      start.setDate(start.getDate() - daysSinceMonday);
+      end = new Date(start);
+      end.setDate(end.getDate() + 7);
+    } else if (reportPeriod === 'monthly') {
+      start.setDate(1);
+      end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+    } else {
+      end = new Date(start);
+      end.setDate(end.getDate() + 1);
+    }
+    return { start, end };
+  }
+
+  function getPeriodExpenses(range) {
+    return expenses
+      .map((expense) => ({
+        date: new Date(expense.createdAt),
+        description: expense.description,
+        category: expense.category,
+        amount: Number(expense.amount),
+        type: 'Expense'
+      }))
+      .filter((record) =>
+        !Number.isNaN(record.date.getTime()) &&
+        Number.isFinite(record.amount) &&
+        record.date >= range.start &&
+        record.date < range.end
+      )
+      .sort((left, right) => right.date - left.date);
+  }
+
+  function toCents(amount) {
+    return Math.round(Number(amount) * 100);
+  }
+
+  function formatReportCurrency(cents) {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(cents / 100);
+  }
+
+  function renderFinancialReport() {
+    if (reportsSection.hidden) return;
+    if (reportDataFailed) {
+      reportLoading.textContent = 'Could not load report data. Please check your connection and reload the dashboard.';
+      reportLoading.hidden = false;
+      reportResults.hidden = true;
+      return;
+    }
+    if (!expensesReady) {
+      reportLoading.textContent = 'Loading report data…';
+      reportLoading.hidden = false;
+      reportResults.hidden = true;
+      return;
+    }
+
+    reportLoading.hidden = true;
+    reportResults.hidden = false;
+    const range = getReportRange();
+    if (!range) {
+      reportPeriodLabel.textContent = 'Choose a valid date.';
+      reportTransactionRows.replaceChildren();
+      reportEmptyTitle.textContent = 'Choose a valid date';
+      reportEmptyMessage.textContent = 'Select a date to view its report.';
+      reportEmpty.hidden = false;
+      reportRecordCount.textContent = '0 entries';
+      return;
+    }
+
+    const formatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+    if (reportPeriod === 'daily') {
+      reportPeriodLabel.textContent = formatter.format(range.start);
+    } else if (reportPeriod === 'weekly') {
+      const lastDay = new Date(range.end);
+      lastDay.setDate(lastDay.getDate() - 1);
+      reportPeriodLabel.textContent = `${formatter.format(range.start)} – ${formatter.format(lastDay)}`;
+    } else {
+      reportPeriodLabel.textContent = new Intl.DateTimeFormat(undefined, {
+        month: 'long',
+        year: 'numeric'
+      }).format(range.start);
+    }
+
+    const periodRecords = getPeriodExpenses(range);
+    const expenseTotal = periodRecords.reduce((sum, record) => sum + toCents(record.amount), 0);
+    const incomeTotal = 0;
+    document.getElementById('reportTotalIncome').textContent = formatReportCurrency(incomeTotal);
+    document.getElementById('reportTotalExpenses').textContent = formatReportCurrency(expenseTotal);
+    document.getElementById('reportNetBalance').textContent =
+      formatReportCurrency(incomeTotal - expenseTotal);
+
+    const visibleRecords = reportView === 'income' ? [] : periodRecords;
+    reportTransactionRows.replaceChildren();
+    for (const record of visibleRecords) {
+      const row = document.createElement('tr');
+      const dateCell = document.createElement('td');
+      dateCell.textContent = formatter.format(record.date);
+      const descriptionCell = document.createElement('td');
+      descriptionCell.textContent = record.description || '—';
+      const categoryCell = document.createElement('td');
+      categoryCell.textContent = record.category || '—';
+      const typeCell = document.createElement('td');
+      const typeLabel = document.createElement('span');
+      typeLabel.className = 'report-type report-type-expense';
+      typeLabel.textContent = record.type;
+      typeCell.append(typeLabel);
+      const amountCell = document.createElement('td');
+      amountCell.className = 'amount-cell report-expense-amount';
+      amountCell.textContent = `−${formatReportCurrency(toCents(record.amount))}`;
+      row.append(dateCell, descriptionCell, categoryCell, typeCell, amountCell);
+      reportTransactionRows.append(row);
+    }
+
+    const hasRecords = visibleRecords.length > 0;
+    reportEmpty.hidden = hasRecords;
+    if (!hasRecords) {
+      reportEmptyTitle.textContent = reportView === 'income'
+        ? 'Income tracking is not available yet'
+        : 'No transactions in this period';
+      reportEmptyMessage.textContent = reportView === 'income'
+        ? 'This app does not currently store income records.'
+        : 'Try choosing another date or period.';
+    }
+    reportRecordCount.textContent =
+      `${visibleRecords.length} ${visibleRecords.length === 1 ? 'entry' : 'entries'}`;
+    downloadReportButton.disabled = !isPremiumAccount;
+    downloadReportLabel.textContent = isPremiumAccount ? 'Download CSV' : 'Download Report · Premium';
+    reportAccessNote.hidden = isPremiumAccount;
+  }
+
+  function escapeCsvField(value) {
+    return `"${String(value ?? '').replaceAll('"', '""')}"`;
+  }
+
+  function downloadFinancialReport() {
+    if (!isPremiumAccount) return;
+    const range = getReportRange();
+    if (!range) return;
+    const records = reportView === 'income' ? [] : getPeriodExpenses(range);
+    const rows = [
+      ['Date', 'Description', 'Category', 'Amount', 'Type'],
+      ...records.map((record) => [
+        formatReportDateInput(record.date),
+        record.description || '',
+        record.category || '',
+        (toCents(record.amount) / 100).toFixed(2),
+        record.type
+      ])
+    ];
+    const csv = `\uFEFF${rows.map((row) => row.map(escapeCsvField).join(',')).join('\r\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `expense-report-${reportPeriod}-${reportView}-${reportDateInput.value}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 0);
   }
 
   async function parseResponse(response) {
@@ -120,22 +326,32 @@
       if (!response) return false;
       const result = await parseResponse(response);
       if (!response.ok) {
+        reportDataFailed = true;
+        expensesReady = true;
         showMessage(dashboardMessage, result.message || 'Could not load expenses.', 'error');
+        renderFinancialReport();
         return false;
       }
       expenses = result.expenses;
+      expensesReady = true;
+      reportDataFailed = false;
       renderExpenses();
       return true;
     } catch {
+      reportDataFailed = true;
+      expensesReady = true;
       showMessage(dashboardMessage, 'Unable to connect to the server. Please try again.', 'error');
+      renderFinancialReport();
       return false;
     }
   }
 
   function renderMembership(isPremium) {
+    isPremiumAccount = Boolean(isPremium);
     premiumStatus.textContent = isPremium ? 'Premium membership active' : 'Unlock Premium membership';
     premiumButton.hidden = isPremium;
     premiumNotice.hidden = !isPremium;
+    if (!reportsSection.hidden) renderFinancialReport();
   }
 
   async function loadLeaderboard() {
@@ -346,6 +562,37 @@
     window.location.replace('login.html');
   });
   premiumButton.addEventListener('click', buyPremiumMembership);
+  reportsButton.addEventListener('click', () => {
+    const isOpening = reportsSection.hidden;
+    reportsSection.hidden = !isOpening;
+    reportsButton.setAttribute('aria-expanded', String(isOpening));
+    reportsButton.textContent = isOpening ? 'Hide Reports' : 'Financial Reports';
+    if (isOpening) {
+      renderFinancialReport();
+      reportsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+  document.querySelectorAll('[data-report-period]').forEach((button) => {
+    button.addEventListener('click', () => {
+      reportPeriod = button.dataset.reportPeriod;
+      document.querySelectorAll('[data-report-period]').forEach((tab) => {
+        tab.setAttribute('aria-pressed', String(tab === button));
+      });
+      renderFinancialReport();
+    });
+  });
+  document.querySelectorAll('[data-report-view]').forEach((button) => {
+    button.addEventListener('click', () => {
+      reportView = button.dataset.reportView;
+      document.querySelectorAll('[data-report-view]').forEach((tab) => {
+        tab.setAttribute('aria-pressed', String(tab === button));
+      });
+      renderFinancialReport();
+    });
+  });
+  reportDateInput.addEventListener('change', renderFinancialReport);
+  downloadReportButton.addEventListener('click', downloadFinancialReport);
+  reportDateInput.value = formatReportDateInput(new Date());
   leaderboardButton.addEventListener('click', async () => {
     if (!leaderboardSection.hidden) {
       leaderboardSection.hidden = true;

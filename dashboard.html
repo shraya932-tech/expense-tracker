@@ -41,6 +41,7 @@
             <button class="button button-primary" id="premiumButton" type="button">Buy Premium Membership</button>
             <button class="button button-outline" id="leaderboardButton" type="button">Show Leaderboard</button>
             <button class="button button-outline" id="insightsButton" type="button">Monthly AI Insight</button>
+            <button class="button button-outline" id="reportsButton" type="button" aria-expanded="false" aria-controls="reportsSection">Financial Reports</button>
           </div>
         </div>
       </div>
@@ -84,6 +85,80 @@
       </div>
       <p id="insightsLoading" role="status" aria-live="polite" hidden>Analyzing this month's expenses…</p>
       <p id="insightsText"></p>
+    </section>
+    <section class="surface reports-card" id="reportsSection" aria-labelledby="reportsTitle" hidden>
+      <div class="section-title reports-heading">
+        <div>
+          <p class="eyebrow">YOUR FINANCES</p>
+          <h2 id="reportsTitle">Financial reports</h2>
+          <p class="report-description">Review recorded transactions by day, week, or month.</p>
+        </div>
+        <button class="button button-outline" id="downloadReportButton" type="button" disabled>
+          <span id="downloadReportLabel">Download Report · Premium</span>
+        </button>
+      </div>
+      <p class="report-access-note" id="reportAccessNote" hidden>🔒 Upgrade to Premium to download your expense reports.</p>
+      <p class="report-source-note">Income tracking is not available yet. Totals include recorded expenses only.</p>
+      <div class="report-controls">
+        <div class="report-period-tabs" role="group" aria-label="Report period">
+          <button class="report-tab" type="button" data-report-period="daily" aria-pressed="true">Daily</button>
+          <button class="report-tab" type="button" data-report-period="weekly" aria-pressed="false">Weekly</button>
+          <button class="report-tab" type="button" data-report-period="monthly" aria-pressed="false">Monthly</button>
+        </div>
+        <div class="report-date-control">
+          <label for="reportDate">Choose a date in the period</label>
+          <input id="reportDate" type="date">
+          <span class="report-period-label" id="reportPeriodLabel" aria-live="polite"></span>
+        </div>
+      </div>
+      <div class="report-view-tabs" role="group" aria-label="Transaction type">
+        <button class="report-view-tab" type="button" data-report-view="all" aria-pressed="true">Combined</button>
+        <button class="report-view-tab" type="button" data-report-view="expense" aria-pressed="false">Expenses</button>
+        <button class="report-view-tab" type="button" data-report-view="income" aria-pressed="false">Income</button>
+      </div>
+      <p class="report-loading" id="reportLoading" role="status" aria-live="polite" hidden>Loading report data…</p>
+      <div id="reportResults" hidden>
+        <div class="report-summary-grid" aria-label="Period totals">
+          <article class="report-summary-card">
+            <span>Total Income</span>
+            <strong id="reportTotalIncome">$0.00</strong>
+            <small>No income records available</small>
+          </article>
+          <article class="report-summary-card report-expenses-total">
+            <span>Total Expenses</span>
+            <strong id="reportTotalExpenses">$0.00</strong>
+            <small>Recorded expenses in this period</small>
+          </article>
+          <article class="report-summary-card report-balance-total">
+            <span>Net Balance</span>
+            <strong id="reportNetBalance">$0.00</strong>
+            <small>Tracked income minus expenses</small>
+          </article>
+        </div>
+        <div class="report-table-heading">
+          <h3>Transactions</h3>
+          <span class="expense-count" id="reportRecordCount">0 entries</span>
+        </div>
+        <div class="table-wrap">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Description</th>
+                <th scope="col">Category</th>
+                <th scope="col">Type</th>
+                <th scope="col" class="amount-column">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="reportTransactionRows"></tbody>
+          </table>
+          <div class="empty-state" id="reportEmpty" hidden>
+            <span class="empty-icon" aria-hidden="true">✦</span>
+            <strong id="reportEmptyTitle">No transactions in this period</strong>
+            <p id="reportEmptyMessage">Try choosing another date or period.</p>
+          </div>
+        </div>
+      </div>
     </section>
     <section class="dashboard-grid">
       <div class="surface expense-form-card">
