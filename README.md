@@ -125,6 +125,8 @@ Premium status remains in the existing `users.is_premium` MySQL column. Each das
 
 `GET /api/premium/leaderboard` requires a JWT and a premium account. The backend checks the membership value loaded from the database, then returns names, ranks, and totals from one `LEFT JOIN` / `GROUP BY` / `ORDER BY` aggregate over `users` and `expenses`. Users with no expenses appear with a zero total; the response also indicates whether any expense data exists. The browser renders the already sorted result and fetches it again whenever the leaderboard is opened, and after add/delete while it is open. Non-premium and unauthenticated callers receive `403` and `401`, respectively.
 
+The aggregate reads only the user name, calculated total, and expense count; ranking is assigned while iterating the grouped result rows, not individual expenses. The `ix_expenses_user_amount (userId, amount)` covering index lets MySQL resolve the join, sum, and count from the expense index without fetching full expense rows. Startup adds this index to existing databases if it is missing; new databases get it from `database.sql`. The separate `(userId, createdAt)` index remains for the expense-list endpoint's per-user date ordering.
+
 To confirm the schema:
 
 ```sql

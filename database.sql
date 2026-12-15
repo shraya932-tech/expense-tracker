@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS expenses (
   createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY ix_expenses_user_created (userId, createdAt),
+  KEY ix_expenses_user_amount (userId, amount),
   CONSTRAINT fk_expenses_user FOREIGN KEY (userId) REFERENCES users (id) ON DELETE CASCADE
 );
 

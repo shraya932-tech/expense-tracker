@@ -4,7 +4,6 @@ async function getLeaderboard(request, response) {
   try {
     const [users] = await pool.execute(`
       SELECT
-        u.id,
         u.name AS userName,
         COALESCE(SUM(e.amount), 0) AS totalExpenses,
         COUNT(e.id) AS expenseCount
@@ -13,15 +12,20 @@ async function getLeaderboard(request, response) {
       GROUP BY u.id, u.name
       ORDER BY totalExpenses DESC, u.id ASC
     `);
-    const leaderboard = users.map((user, index) => ({
-      rank: index + 1,
-      userName: user.userName,
-      totalExpenses: user.totalExpenses
-    }));
+    const leaderboard = [];
+    let hasExpenses = false;
+    for (const [index, user] of users.entries()) {
+      leaderboard.push({
+        rank: index + 1,
+        userName: user.userName,
+        totalExpenses: user.totalExpenses
+      });
+      hasExpenses ||= Number(user.expenseCount) > 0;
+    }
 
     return response.status(200).json({
       leaderboard,
-      hasExpenses: users.some((user) => Number(user.expenseCount) > 0)
+      hasExpenses
     });
   } catch (error) {
     console.error('Fetching expense leaderboard failed:', error.message);

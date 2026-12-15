@@ -29,6 +29,19 @@ async function ensurePaymentSchema(database = pool) {
       CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
     )
   `);
+
+  const [indexes] = await database.execute(
+    `SELECT INDEX_NAME
+     FROM INFORMATION_SCHEMA.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = 'expenses'
+       AND INDEX_NAME = 'ix_expenses_user_amount'`
+  );
+  if (indexes.length === 0) {
+    await database.execute(
+      'CREATE INDEX ix_expenses_user_amount ON expenses (userId, amount)'
+    );
+  }
 }
 
 module.exports = { ensurePaymentSchema };
