@@ -59,13 +59,18 @@ test('a valid bearer token resolves req.user.userId from the verified claim', as
   let query;
   const restore = mockQueries(async (sql, values) => {
     query = { sql, values };
-    return [[{ id: 17, name: 'Test User', email: 'test@example.com' }]];
+    return [[{ id: 17, name: 'Test User', email: 'test@example.com', is_premium: 1 }]];
   });
   try {
     const token = jwt.sign({ userId: 17 }, process.env.JWT_SECRET, { expiresIn: '1h' });
     const result = await callMiddleware(`Bearer ${token}`);
     assert.equal(result.nextCalled, true);
-    assert.deepEqual(result.user, { userId: 17, name: 'Test User', email: 'test@example.com' });
+    assert.deepEqual(result.user, {
+      userId: 17,
+      name: 'Test User',
+      email: 'test@example.com',
+      isPremium: true
+    });
     assert.match(query.sql, /WHERE id = \?/);
     assert.deepEqual(query.values, [17]);
   } finally {

@@ -22,10 +22,19 @@
         <h1>Expense Tracker</h1>
         <p class="muted">Keep track of the little things and the bigger picture.</p>
       </div>
-      <div class="total-card">
-        <span class="total-label">Total expenses</span>
-        <strong id="totalExpenses">$0.00</strong>
-        <span class="total-caption">Across all recorded expenses</span>
+      <div class="dashboard-aside">
+        <div class="total-card">
+          <span class="total-label">Total expenses</span>
+          <strong id="totalExpenses">$0.00</strong>
+          <span class="total-caption">Across all recorded expenses</span>
+        </div>
+        <div class="premium-card">
+          <div>
+            <span class="premium-kicker">LEDGERLY PLUS</span>
+            <strong id="premiumStatus">Premium membership</strong>
+          </div>
+          <button class="button button-primary" id="premiumButton" type="button">Buy Premium Membership</button>
+        </div>
       </div>
     </section>
 
@@ -96,6 +105,7 @@
     </section>
     <p class="dashboard-note">Your expenses are securely saved to your account.</p>
   </main>
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

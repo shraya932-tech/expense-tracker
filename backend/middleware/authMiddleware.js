@@ -21,7 +21,7 @@ async function authenticate(request, response, next) {
 
   try {
     const [users] = await pool.execute(
-      'SELECT id, name, email FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, name, email, is_premium FROM users WHERE id = ? LIMIT 1',
       [userId]
     );
     if (users.length === 0) {
@@ -30,7 +30,8 @@ async function authenticate(request, response, next) {
     request.user = {
       userId: Number(users[0].id),
       name: users[0].name,
-      email: users[0].email
+      email: users[0].email,
+      isPremium: Boolean(users[0].is_premium)
     };
     return next();
   } catch (error) {

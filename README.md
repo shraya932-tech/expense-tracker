@@ -90,12 +90,42 @@ The JWT is kept in `sessionStorage` and sent in the `Authorization: Bearer ...` 
 4. Delete the expense and confirm it disappears. Cancel the confirmation once to verify it remains.
 5. Log in with a second account; it must not see the first account's expenses. A delete request for another user's expense returns `404`.
 6. Log out, then open `/dashboard.html` or call `/api/expenses`; the page redirects to login and the API returns `401`.
-7. Check rows with:
+7. Check expense rows with:
 
    ```sql
    USE expense_tracker;
    SELECT id, amount, description, category, userId, createdAt FROM expenses;
    ```
+
+## Premium membership (Cashfree TEST)
+
+Cashfree checkout is sandbox-only. Add these values to the ignored root `.env` file:
+
+```dotenv
+CASHFREE_APP_ID=your_cashfree_test_app_id
+CASHFREE_SECRET_KEY=your_cashfree_test_secret_key
+PREMIUM_AMOUNT=your_fixed_amount
+APP_BASE_URL=http://localhost:5000
+```
+
+Set `PREMIUM_AMOUNT` to the amount you have chosen, using up to two decimal places. There is intentionally no application default; the backend rejects payment-order creation until a valid amount and Cashfree TEST credentials are configured. The amount is never accepted from the browser. Do not use production credentials or commit `.env`.
+
+At startup the server adds `users.is_premium` to an existing database if absent and creates the `orders` table if needed. The equivalent table definitions are in `database.sql`; existing users and expense rows are preserved.
+
+- `POST /api/payments/orders` requires a JWT Bearer token. It creates a unique PENDING order for the authenticated user and returns the Cashfree payment session ID.
+- `POST /api/payments/orders/:orderId/verify` requires the same user's JWT. It fetches payment details using `PGOrderFetchPayments(orderId)` and does not trust a browser success signal.
+
+The dashboard opens Cashfree's sandbox checkout. A verified successful payment marks the order `SUCCESSFUL` and activates `users.is_premium` in one database transaction. A provider-confirmed failure or a cancelled checkout with no payment attempt marks the order `FAILED`; it never activates membership. Retrying creates a new order. Repeated verification of a successful order is idempotent.
+
+Before trying checkout, configure valid Cashfree sandbox keys and a `PREMIUM_AMOUNT` in `.env`, then restart the backend. A local database plus mocked SDK tests can validate the application without creating transactions; actual sandbox checkout requires valid Cashfree test credentials.
+
+To confirm the schema:
+
+```sql
+USE expense_tracker;
+SHOW COLUMNS FROM users;
+SHOW CREATE TABLE orders;
+```
 
 ## Tests
 
@@ -106,7 +136,7 @@ npm run build
 npm test
 ```
 
-The tests cover signup/login hashing and token claims, missing/invalid/expired JWTs, expense validation, parameterized SQL, and user scoping. End-to-end MySQL checks also require a working local MySQL server and the `.env` credentials above.
+The tests cover signup/login hashing and token claims, missing/invalid/expired JWTs, expense validation and scoping, payment amount configuration, order ownership, server-verified payment results, failed-payment handling, and idempotent membership activation. End-to-end Cashfree sandbox checkout also requires valid test credentials and `PREMIUM_AMOUNT` in `.env`.
 
 ## GitHub
 
@@ -114,7 +144,7 @@ This repository already has an `origin` remote. To commit and push on the curren
 
 ```powershell
 git add .
-git commit -m "Implement JWT Authentication and User-Specific Expense Management"
+git commit -m "Integrate Cashfree payment gateway for premium membership"
 git push origin (git branch --show-current)
 git rev-parse HEAD
 ```

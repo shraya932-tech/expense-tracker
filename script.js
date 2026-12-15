@@ -12,6 +12,8 @@
   const expenseList = document.getElementById('expenseList');
   const emptyState = document.getElementById('emptyState');
   const logoutButton = document.getElementById('logoutButton');
+  const premiumButton = document.getElementById('premiumButton');
+  const premiumStatus = document.getElementById('premiumStatus');
   let expenses = [];
 
   function showMessage(element, text, type) {
@@ -117,6 +119,72 @@
     }
   }
 
+  function renderMembership(isPremium) {
+    premiumStatus.textContent = isPremium ? 'Premium membership active' : 'Unlock Premium membership';
+    premiumButton.hidden = isPremium;
+  }
+
+  async function verifyPaymentOrder(orderId, cancelled = false) {
+    const response = await authorizedFetch(
+      `/api/payments/orders/${encodeURIComponent(orderId)}/verify`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cancelled })
+      }
+    );
+    if (!response) return;
+    const result = await parseResponse(response);
+    if (!response.ok) {
+      showMessage(dashboardMessage, result.message || 'Could not verify the payment.', 'error');
+      return;
+    }
+
+    if (result.status === 'SUCCESSFUL') {
+      renderMembership(result.isPremium);
+      showMessage(dashboardMessage, 'Transaction Successful! Welcome to Premium Membership.', 'success');
+    } else if (result.status === 'FAILED') {
+      showMessage(dashboardMessage, 'TRANSACTION FAILED.', 'error');
+    } else {
+      showMessage(dashboardMessage, result.message || 'Payment is still pending.', 'info');
+    }
+  }
+
+  async function buyPremiumMembership() {
+    premiumButton.disabled = true;
+    premiumButton.textContent = 'Starting checkout…';
+    dashboardMessage.hidden = true;
+    try {
+      const response = await authorizedFetch('/api/payments/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      if (!response) return;
+      const order = await parseResponse(response);
+      if (!response.ok) {
+        showMessage(dashboardMessage, order.message || 'Could not create a payment order.', 'error');
+        return;
+      }
+      if (typeof window.Cashfree !== 'function') {
+        showMessage(dashboardMessage, 'Cashfree checkout could not be loaded. Please try again.', 'error');
+        return;
+      }
+
+      const cashfree = window.Cashfree({ mode: 'sandbox' });
+      const checkoutResult = await cashfree.checkout({
+        paymentSessionId: order.paymentSessionId,
+        redirectTarget: '_modal'
+      });
+      await verifyPaymentOrder(order.orderId, Boolean(checkoutResult?.error));
+    } catch {
+      showMessage(dashboardMessage, 'Unable to start or verify the payment. Please try again.', 'error');
+    } finally {
+      premiumButton.disabled = false;
+      premiumButton.textContent = 'Buy Premium Membership';
+    }
+  }
+
   async function removeExpense(expense, button) {
     if (!window.confirm(`Delete "${expense.description}"? This cannot be undone.`)) return;
     button.disabled = true;
@@ -181,6 +249,7 @@
     sessionStorage.removeItem(tokenStorageKey);
     window.location.replace('login.html');
   });
+  premiumButton.addEventListener('click', buyPremiumMembership);
 
   async function initializeDashboard() {
     try {
@@ -192,6 +261,13 @@
         return;
       }
       document.getElementById('userGreeting').textContent = `Welcome, ${result.user.name}`;
+      renderMembership(Boolean(result.user.isPremium));
+      const query = new URLSearchParams(window.location.search);
+      const orderId = query.get('order_id');
+      if (query.get('cashfree_return') === '1' && orderId) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        await verifyPaymentOrder(orderId);
+      }
       await loadExpenses();
     } catch {
       showMessage(dashboardMessage, 'Unable to verify your account. Check that the server is running.', 'error');

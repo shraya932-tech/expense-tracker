@@ -71,6 +71,7 @@ input:focus, select:focus { border-color: #8e82e5; box-shadow: 0 0 0 3px rgba(10
 .notice[hidden] { display: none; }
 .notice-error { border: 1px solid #f3d4d7; color: var(--danger); background: #fff6f6; }
 .notice-success { border: 1px solid #cfead8; color: #26734b; background: #f2fbf5; }
+.notice-info { border: 1px solid #d9e3f7; color: #405b8a; background: #f4f7fd; }
 
 .dashboard-page { background: var(--background); }
 .topbar { height: 72px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 0 max(calc((100vw - 1180px) / 2), 5vw); background: #fff; }
@@ -81,6 +82,13 @@ input:focus, select:focus { border-color: #8e82e5; box-shadow: 0 0 0 3px rgba(10
 .dashboard-heading h1 { margin: 0; font: 800 clamp(28px, 4vw, 38px)/1.2 'Segoe UI', Arial, sans-serif; letter-spacing: -1.5px; }
 .dashboard-heading .muted { margin: 9px 0 0; }
 .total-card { min-width: 255px; display: flex; flex-direction: column; border: 1px solid #e6e3fc; border-radius: 12px; padding: 18px 22px; background: linear-gradient(135deg, #fff 20%, #f6f4ff 100%); box-shadow: 0 6px 24px rgba(43, 42, 87, .04); }
+.dashboard-aside { width: min(390px, 42%); display: grid; gap: 12px; }
+.dashboard-aside .total-card { min-width: 0; }
+.premium-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid #e6e3fc; border-radius: 12px; padding: 14px 16px; background: #fff; box-shadow: 0 5px 20px rgba(43, 42, 87, .035); }
+.premium-card > div { display: grid; gap: 5px; }
+.premium-kicker { color: var(--purple); font-size: 9px; font-weight: 800; letter-spacing: 1.1px; }
+.premium-card strong { color: var(--ink); font-size: 12px; }
+.premium-card .button { min-height: 38px; padding: 0 12px; font-size: 11px; white-space: nowrap; }
 .total-label, .total-caption { color: var(--muted); font-size: 12px; }
 .total-card strong { margin: 4px 0; font: 800 29px 'Segoe UI', Arial, sans-serif; letter-spacing: -.7px; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(270px, .75fr) minmax(0, 1.65fr); align-items: start; gap: 22px; }
@@ -140,6 +148,7 @@ td.amount-cell { color: #343b4e; font-weight: 700; }
   .dashboard-main { width: calc(100% - 32px); margin: 30px auto; }
   .dashboard-heading { align-items: stretch; flex-direction: column; gap: 18px; }
   .total-card { min-width: 0; }
+  .dashboard-aside { width: 100%; }
   .expense-form-card, .expenses-card { padding: 18px 14px; }
   .table-wrap { margin: 0 -7px; }
   th, td { padding-right: 8px; padding-left: 8px; }

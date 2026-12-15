@@ -5,13 +5,14 @@
   "description": "A simple expense tracker with MySQL-backed signup and login.",
   "main": "backend/server.js",
   "scripts": {
-    "build": "node --check backend/server.js && node --check backend/controllers/authController.js && node --check backend/controllers/expenseController.js && node --check backend/middleware/authMiddleware.js && node --check backend/routes/authRoutes.js && node --check backend/routes/expenseRoutes.js && node --check auth.js && node --check script.js",
+    "build": "node --check backend/server.js && node --check backend/databaseMigrations.js && node --check backend/cashfreeClient.js && node --check backend/controllers/authController.js && node --check backend/controllers/expenseController.js && node --check backend/controllers/paymentController.js && node --check backend/middleware/authMiddleware.js && node --check backend/routes/authRoutes.js && node --check backend/routes/expenseRoutes.js && node --check backend/routes/paymentRoutes.js && node --check auth.js && node --check script.js",
     "start": "node backend/server.js",
     "dev": "node --watch backend/server.js",
     "test": "node --test"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
+    "cashfree-pg": "^6.0.6",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",

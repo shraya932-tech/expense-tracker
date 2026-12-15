@@ -107,7 +107,8 @@ function currentUser(request, response) {
     user: {
       id: request.user.userId,
       name: request.user.name,
-      email: request.user.email
+      email: request.user.email,
+      isPremium: request.user.isPremium
     }
   });
 }
