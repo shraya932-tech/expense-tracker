@@ -40,9 +40,15 @@ A responsive expense tracker with MySQL-backed signup/login and per-user expense
    DB_ALLOW_PUBLIC_KEY_RETRIEVAL=false
    JWT_SECRET=paste_the_generated_random_value_here
    JWT_EXPIRES_IN=1h
+   BREVO_API_KEY=
+   BREVO_SENDER_EMAIL=your_verified_sender@example.com
+   BREVO_SENDER_NAME=Expense Tracker
+   NODE_ENV=development
    ```
 
    Keep `.env` private; it is excluded by `.gitignore`. For a trusted local MySQL server using `caching_sha2_password` without TLS, set `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true`; keep it `false` for remote databases unless their connection is otherwise secured.
+
+   To enable password reset email, set the Brevo values above in `.env` and verify the sender address in Brevo. Reset links are single-use and expire after one hour. With `NODE_ENV=development`, the reset URL is logged if email delivery fails.
 
 4. Start the server from the project directory:
 
@@ -60,9 +66,12 @@ Check database connectivity at **http://localhost:5000/api/health**. It should r
 - `POST /api/auth/login` verifies the password and returns a JWT in the JSON response.
 - `GET /api/auth/me` requires a Bearer token and returns the signed-in user's safe profile.
 - `POST /api/auth/logout` returns a logout confirmation; the frontend clears its session token.
+- `POST /password/forgotpassword` validates an email address and creates a single-use reset request for an existing account. It sends a reset link through Brevo and returns a generic response to avoid disclosing whether an account exists.
+- `GET /password/resetpassword/:id` serves the reset page; the page validates the UUID through `GET /password/resetpassword/:id/validate`.
+- `POST /password/resetpassword/:id` accepts `password` and `confirmPassword`; the password hash update and reset-token deactivation occur in one MySQL transaction.
 - `GET /api/expenses` requires a Bearer token and returns only the authenticated user's expenses.
 - `POST /api/expenses` requires a Bearer token and accepts `amount`, `description`, and `category`.
-- `DELETE /api/expenses/:id` requires a Bearer token and deletes only when both the expense ID and authenticated user ID match.
+- `DELETE /api/expenses/:id` requires a Bearer token and deletes only when both the expense ID and authenticated user ID match. Expense creation and deletion use MySQL transactions, and a failed write is rolled back.
 
 Expense request example:
 
@@ -81,6 +90,33 @@ Content-Type: application/json
 Allowed categories: `Food`, `Petrol`, `Salary`, `Shopping`, `Travel`, `Entertainment`, `Bills`, `Healthcare`, `Education`, and `Other`. Do not send `userId`; the backend takes it only from the verified JWT claim. Missing, invalid, or expired tokens return `401`; invalid expense data returns `400`; adding returns `201`; fetching and successful deletion return `200`; an expense not owned by the caller returns `404`.
 
 The JWT is kept in `sessionStorage` and sent in the `Authorization: Bearer ...` header for profile, fetch, add, and delete requests. A `401` clears the token and redirects to login.
+
+Forgot-password request example:
+
+```http
+POST /password/forgotpassword
+Content-Type: application/json
+
+{
+  "email": "registered@example.com"
+}
+```
+
+The forgot-password endpoint returns `202` for both known and unknown emails. A registered user's reset request is saved before attempting delivery. A Brevo failure does not invalidate the request; in development, its URL is logged for manual testing. A successful Brevo response confirms provider acceptance, not inbox delivery.
+
+Reset-password request example:
+
+```http
+POST /password/resetpassword/018f47a0-7b6c-4c8f-8f20-8dbcf01751b1
+Content-Type: application/json
+
+{
+  "password": "a-new-secure-password",
+  "confirmPassword": "a-new-secure-password"
+}
+```
+
+For a new database, `database.sql` creates the `ForgotPasswordRequests` table. Existing databases receive it at server startup. This codebase uses `mysql2/promise` and SQL migrations, not Sequelize models.
 
 ## Manual verification
 
@@ -126,6 +162,8 @@ Premium status remains in the existing `users.is_premium` MySQL column. Each das
 `GET /api/premium/leaderboard` requires a JWT and a premium account. The backend checks the membership value loaded from the database, then returns names, ranks, and totals from one `LEFT JOIN` / `GROUP BY` / `ORDER BY` aggregate over `users` and `expenses`. Users with no expenses appear with a zero total; the response also indicates whether any expense data exists. The browser renders the already sorted result and fetches it again whenever the leaderboard is opened, and after add/delete while it is open. Non-premium and unauthenticated callers receive `403` and `401`, respectively.
 
 The aggregate reads only the user name, calculated total, and expense count; ranking is assigned while iterating the grouped result rows, not individual expenses. The `ix_expenses_user_amount (userId, amount)` covering index lets MySQL resolve the join, sum, and count from the expense index without fetching full expense rows. Startup adds this index to existing databases if it is missing; new databases get it from `database.sql`. The separate `(userId, createdAt)` index remains for the expense-list endpoint's per-user date ordering.
+
+Expense totals are derived from expense records rather than stored as a duplicate balance on the user row: the dashboard totals the signed-in user's loaded expenses, and the leaderboard uses `SUM(expenses.amount)`. Therefore a committed expense deletion updates both views from the source records without a separately maintained total that could drift. This project uses `mysql2/promise` (not Sequelize); its transaction helper uses a single checked-out MySQL connection for each transaction.
 
 To confirm the schema:
 

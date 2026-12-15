@@ -1,6 +1,7 @@
 (() => {
   const signupForm = document.getElementById('signupForm');
   const loginForm = document.getElementById('loginForm');
+  const forgotPasswordForm = document.getElementById('forgotPasswordForm');
   const form = signupForm || loginForm;
   if (!form) return;
 
@@ -102,4 +103,56 @@
       setLoading(false, idleLabel);
     }
   });
+
+  if (forgotPasswordForm) {
+    const loginView = document.getElementById('loginView');
+    const forgotPasswordView = document.getElementById('forgotPasswordView');
+    const forgotPasswordLink = document.getElementById('forgotPasswordLink');
+    const backToLogin = document.getElementById('backToLogin');
+    const forgotEmail = document.getElementById('forgotEmail');
+    const forgotPasswordSubmit = document.getElementById('forgotPasswordSubmit');
+    const loginEmail = document.getElementById('email');
+
+    forgotPasswordLink.addEventListener('click', () => {
+      message.hidden = true;
+      forgotEmail.value = loginEmail.value.trim();
+      loginView.hidden = true;
+      forgotPasswordView.hidden = false;
+      forgotEmail.focus();
+    });
+
+    backToLogin.addEventListener('click', () => {
+      message.hidden = true;
+      forgotPasswordView.hidden = true;
+      loginView.hidden = false;
+    });
+
+    forgotPasswordForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      message.hidden = true;
+      const email = forgotEmail.value.trim();
+      if (!email || email.length > 254 || !emailPattern.test(email)) {
+        showMessage('Enter a valid email address.', 'error');
+        return;
+      }
+
+      forgotPasswordSubmit.disabled = true;
+      forgotPasswordSubmit.textContent = 'Sending…';
+      try {
+        const result = await window.axios.post('/password/forgotpassword', { email });
+        showMessage(
+          result.data.message || 'If an account exists for this email, a password reset link will be sent.',
+          'success'
+        );
+      } catch (error) {
+        showMessage(
+          error.response?.data?.message || 'The email request could not be completed. Please try again later.',
+          'error'
+        );
+      } finally {
+        forgotPasswordSubmit.disabled = false;
+        forgotPasswordSubmit.textContent = 'Send reset link';
+      }
+    });
+  }
 })();

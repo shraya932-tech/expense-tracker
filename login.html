@@ -22,25 +22,40 @@
     <section class="auth-panel">
       <div class="mobile-brand"><a class="brand" href="index.html"><span class="brand-mark">L</span> ledgerly</a></div>
       <div class="auth-card">
-        <p class="eyebrow">WELCOME BACK</p>
-        <h2>Log in to Ledgerly</h2>
-        <p class="muted">Your spending overview is right where you left it.</p>
         <div class="notice" id="formMessage" role="status" aria-live="polite" hidden></div>
-        <form id="loginForm" novalidate>
-          <label for="email">Email address</label>
-          <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
-          <label for="password">Password</label>
-          <div class="password-field">
-            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
-            <button class="password-toggle" type="button" data-password-toggle="password" aria-label="Show password">Show</button>
-          </div>
-          <button class="button button-primary button-full" id="submitButton" type="submit">Log in</button>
-        </form>
-        <p class="auth-switch">New to Ledgerly? <a href="index.html">Create an account</a></p>
+        <div id="loginView">
+          <p class="eyebrow">WELCOME BACK</p>
+          <h2>Log in to Ledgerly</h2>
+          <p class="muted">Your spending overview is right where you left it.</p>
+          <form id="loginForm" novalidate>
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+            <label for="password">Password</label>
+            <div class="password-field">
+              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+              <button class="password-toggle" type="button" data-password-toggle="password" aria-label="Show password">Show</button>
+            </div>
+            <button class="button button-primary button-full" id="submitButton" type="submit">Log in</button>
+          </form>
+          <p class="auth-switch"><button class="auth-link-button" id="forgotPasswordLink" type="button">Forgot Password?</button></p>
+          <p class="auth-switch">New to Ledgerly? <a href="index.html">Create an account</a></p>
+        </div>
+        <div id="forgotPasswordView" hidden>
+          <p class="eyebrow">ACCOUNT SUPPORT</p>
+          <h2>Reset your password</h2>
+          <p class="muted">Enter your account email and we’ll send a one-time reset link if an account exists.</p>
+          <form id="forgotPasswordForm" novalidate>
+            <label for="forgotEmail">Email address</label>
+            <input id="forgotEmail" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required>
+            <button class="button button-primary button-full" id="forgotPasswordSubmit" type="submit">Send reset link</button>
+          </form>
+          <p class="auth-switch"><button class="auth-link-button" id="backToLogin" type="button">Back to Login</button></p>
+        </div>
       </div>
       <p class="panel-footer">Your information stays yours.</p>
     </section>
   </main>
+  <script src="/vendor/axios.min.js"></script>
   <script src="auth.js"></script>
 </body>
 </html>

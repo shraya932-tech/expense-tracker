@@ -43,3 +43,14 @@ CREATE TABLE IF NOT EXISTS orders (
   KEY ix_orders_user_status (user_id, status),
   CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS ForgotPasswordRequests (
+  id CHAR(36) NOT NULL,
+  userId INT UNSIGNED NOT NULL,
+  isActive BOOLEAN NOT NULL DEFAULT TRUE,
+  createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_forgot_password_requests_user_active (userId, isActive),
+  CONSTRAINT fk_forgot_password_requests_user
+    FOREIGN KEY (userId) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB;

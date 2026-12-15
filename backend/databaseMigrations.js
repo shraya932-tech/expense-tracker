@@ -41,6 +41,19 @@ async function ensurePaymentSchema(database = pool) {
     )
   `);
 
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS ForgotPasswordRequests (
+      id CHAR(36) NOT NULL,
+      userId INT UNSIGNED NOT NULL,
+      isActive BOOLEAN NOT NULL DEFAULT TRUE,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      KEY ix_forgot_password_requests_user_active (userId, isActive),
+      CONSTRAINT fk_forgot_password_requests_user
+        FOREIGN KEY (userId) REFERENCES users (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB
+  `);
+
   const [indexes] = await database.execute(
     `SELECT INDEX_NAME
      FROM INFORMATION_SCHEMA.STATISTICS

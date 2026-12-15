@@ -1,5 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const pool = require('../db');
+const { withTransaction } = require('../databaseTransaction');
 const cashfreeClient = require('../cashfreeClient');
 
 const failedPaymentStatuses = new Set(['FAILED', 'USER_DROPPED', 'CANCELLED', 'VOID']);
@@ -43,10 +44,10 @@ async function createPremiumOrder(request, response) {
 
   const orderId = `pr_${randomUUID().replace(/-/g, '')}`;
   try {
-    const [insertResult] = await pool.execute(
+    const [insertResult] = await withTransaction(pool, (connection) => connection.execute(
       'INSERT INTO orders (order_id, user_id, amount, status) VALUES (?, ?, ?, ?)',
       [orderId, request.user.userId, amount, 'PENDING']
-    );
+    ));
     if (insertResult.affectedRows !== 1) {
       return response.status(500).json({ message: 'Internal server error' });
     }
@@ -72,27 +73,27 @@ async function createPremiumOrder(request, response) {
         order_note: 'Ledgerly premium membership'
       });
     } catch (error) {
-      await pool.execute(
+      await withTransaction(pool, (connection) => connection.execute(
         'UPDATE orders SET status = ? WHERE order_id = ? AND user_id = ? AND status = ?',
         ['FAILED', orderId, request.user.userId, 'PENDING']
-      );
+      ));
       console.error('Cashfree order creation failed:', error.message);
       return response.status(502).json({ message: 'Unable to start the payment. Please try again.' });
     }
 
     const paymentSessionId = orderResponse?.data?.payment_session_id;
     if (typeof paymentSessionId !== 'string' || !paymentSessionId) {
-      await pool.execute(
+      await withTransaction(pool, (connection) => connection.execute(
         'UPDATE orders SET status = ? WHERE order_id = ? AND user_id = ? AND status = ?',
         ['FAILED', orderId, request.user.userId, 'PENDING']
-      );
+      ));
       return response.status(502).json({ message: 'Cashfree did not return a payment session.' });
     }
 
-    await pool.execute(
+    await withTransaction(pool, (connection) => connection.execute(
       'UPDATE orders SET payment_session_id = ? WHERE order_id = ? AND user_id = ?',
       [paymentSessionId, orderId, request.user.userId]
-    );
+    ));
     return response.status(201).json({
       message: 'Payment order created',
       orderId,

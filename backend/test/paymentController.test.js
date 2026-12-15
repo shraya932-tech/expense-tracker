@@ -92,7 +92,7 @@ test('order creation uses server configuration and records a pending order befor
   process.env.CASHFREE_APP_ID = 'sandbox-app';
   process.env.CASHFREE_SECRET_KEY = 'sandbox-secret';
   const queries = [];
-  const restoreQueries = mockExecute(async (sql, values) => {
+  const transaction = mockConnection(async (sql, values) => {
     queries.push({ sql, values });
     return [{ affectedRows: 1 }];
   });
@@ -114,6 +114,10 @@ test('order creation uses server configuration and records a pending order befor
     assert.match(result.body.orderId, /^pr_[a-f0-9]{32}$/);
     assert.equal(result.body.paymentSessionId, 'session_test_123');
     assert.deepEqual(queries[0].values, [result.body.orderId, user.userId, '249.50', 'PENDING']);
+    assert.deepEqual(queries[1].values, ['session_test_123', result.body.orderId, user.userId]);
+    assert.deepEqual(transaction.calls.filter(([event]) => event === 'begin' || event === 'commit').map(([event]) => event), [
+      'begin', 'commit', 'begin', 'commit'
+    ]);
     assert.equal(gatewayRequest.order_amount, 249.5);
     assert.equal(gatewayRequest.order_currency, 'INR');
     assert.equal(gatewayRequest.order_id, result.body.orderId);
@@ -121,7 +125,7 @@ test('order creation uses server configuration and records a pending order befor
     assert.match(gatewayRequest.order_meta.return_url, /cashfree_return=1/);
     assert.equal(JSON.stringify(gatewayRequest).includes('sandbox-secret'), false);
   } finally {
-    restoreQueries();
+    transaction.restore();
     restoreCashfree();
     if (originalEnv.amount === undefined) delete process.env.PREMIUM_AMOUNT;
     else process.env.PREMIUM_AMOUNT = originalEnv.amount;

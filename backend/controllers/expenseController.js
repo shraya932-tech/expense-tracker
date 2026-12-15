@@ -1,4 +1,5 @@
 const pool = require('../db');
+const { withTransaction } = require('../databaseTransaction');
 const { expenseCategories, categorizeExpense, summarizeExpenses } = require('../services/geminiService');
 
 const allowedExpenseCategories = new Set(expenseCategories);
@@ -46,20 +47,23 @@ async function createExpense(request, response) {
       }
     }
 
-    const [insertResult] = await pool.execute(
-      'INSERT INTO expenses (amount, description, category, userId) VALUES (?, ?, ?, ?)',
-      [amountText, description, finalCategory, request.user.userId]
-    );
-    const [rows] = await pool.execute(
-      'SELECT id, amount, description, category, createdAt FROM expenses WHERE id = ? AND userId = ? LIMIT 1',
-      [insertResult.insertId, request.user.userId]
-    );
-    if (rows.length === 0) {
-      return response.status(500).json({ message: 'Internal server error' });
-    }
+    const expense = await withTransaction(pool, async (connection) => {
+      const [insertResult] = await connection.execute(
+        'INSERT INTO expenses (amount, description, category, userId) VALUES (?, ?, ?, ?)',
+        [amountText, description, finalCategory, request.user.userId]
+      );
+      const [rows] = await connection.execute(
+        'SELECT id, amount, description, category, createdAt FROM expenses WHERE id = ? AND userId = ? LIMIT 1',
+        [insertResult.insertId, request.user.userId]
+      );
+      if (rows.length === 0) {
+        throw new Error('Inserted expense could not be retrieved.');
+      }
+      return rows[0];
+    });
     return response.status(201).json({
       message: categoryMessage || 'Expense added successfully',
-      expense: { ...rows[0], categorySource, aiSuggestedCategory: categorySource === 'ai' ? finalCategory : null }
+      expense: { ...expense, categorySource, aiSuggestedCategory: categorySource === 'ai' ? finalCategory : null }
     });
   } catch (error) {
     return sendServerError(response, 'Adding expense', error);
@@ -121,14 +125,26 @@ async function deleteExpense(request, response) {
   }
 
   try {
-    const [result] = await pool.execute(
-      'DELETE FROM expenses WHERE id = ? AND userId = ?',
-      [expenseId, request.user.userId]
-    );
-    if (result.affectedRows === 0) {
-      return response.status(404).json({ message: 'Expense not found' });
-    }
-    return response.status(200).json({ message: 'Expense deleted successfully' });
+    const result = await withTransaction(pool, async (connection) => {
+      const [expenses] = await connection.execute(
+        'SELECT id, userId, amount FROM expenses WHERE id = ? FOR UPDATE',
+        [expenseId]
+      );
+      if (expenses.length === 0 || Number(expenses[0].userId) !== request.user.userId) {
+        return { statusCode: 404, message: 'Expense not found' };
+      }
+
+      const [deleteResult] = await connection.execute(
+        'DELETE FROM expenses WHERE id = ? AND userId = ?',
+        [expenseId, request.user.userId]
+      );
+      if (deleteResult.affectedRows !== 1) {
+        throw new Error('The expense could not be deleted.');
+      }
+
+      return { statusCode: 200, message: 'Expense deleted successfully' };
+    });
+    return response.status(result.statusCode).json({ message: result.message });
   } catch (error) {
     return sendServerError(response, 'Deleting expense', error);
   }

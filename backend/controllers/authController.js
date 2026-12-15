@@ -1,6 +1,7 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const pool = require('../db');
+const { withTransaction } = require('../databaseTransaction');
 
 const saltRounds = 10;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -43,10 +44,10 @@ async function signup(request, response) {
     }
 
     const passwordHash = await bcrypt.hash(password, saltRounds);
-    const [result] = await pool.execute(
+    const [result] = await withTransaction(pool, (connection) => connection.execute(
       'INSERT INTO users (name, email, password) VALUES (?, ?, ?)',
       [normalizedName, normalizedEmail, passwordHash]
-    );
+    ));
     return response.status(201).json({
       message: 'User registered successfully',
       user: { id: result.insertId, name: normalizedName, email: normalizedEmail }

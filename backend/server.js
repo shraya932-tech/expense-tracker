@@ -8,12 +8,13 @@ const authRoutes = require('./routes/authRoutes');
 const expenseRoutes = require('./routes/expenseRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 const premiumRoutes = require('./routes/premiumRoutes');
+const passwordRoutes = require('./routes/passwordRoutes');
 const { ensurePaymentSchema } = require('./databaseMigrations');
 
 const app = express();
 const port = Number(process.env.PORT) || 5000;
 const frontendDirectory = path.resolve(__dirname, '..');
-const frontendFiles = new Set(['index.html', 'login.html', 'dashboard.html', 'style.css', 'auth.js', 'script.js']);
+const frontendFiles = new Set(['index.html', 'login.html', 'dashboard.html', 'reset-password.js', 'style.css', 'auth.js', 'script.js']);
 
 if (!process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET must be set in the project .env file.');
@@ -25,6 +26,17 @@ app.use('/api/auth', authRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/premium', premiumRoutes);
+app.use('/password', passwordRoutes);
+app.get('/password/resetpassword/:id', (request, response, next) => {
+  response.sendFile(path.join(frontendDirectory, 'reset-password.html'), (error) => {
+    if (error) next(error);
+  });
+});
+app.get('/vendor/axios.min.js', (request, response, next) => {
+  response.sendFile(path.join(frontendDirectory, 'node_modules', 'axios', 'dist', 'axios.min.js'), (error) => {
+    if (error) next(error);
+  });
+});
 app.get('/api/health', async (request, response) => {
   try {
     await pool.query('SELECT 1');
@@ -34,7 +46,7 @@ app.get('/api/health', async (request, response) => {
     return response.status(500).json({ message: 'Database connection failed' });
   }
 });
-app.get(['/', '/index.html', '/login.html', '/dashboard.html', '/style.css', '/auth.js', '/script.js'], (request, response, next) => {
+app.get(['/', '/index.html', '/login.html', '/dashboard.html', '/reset-password.js', '/style.css', '/auth.js', '/script.js'], (request, response, next) => {
   const fileName = request.path === '/' ? 'index.html' : request.path.slice(1);
   if (!frontendFiles.has(fileName)) {
     return response.sendStatus(404);

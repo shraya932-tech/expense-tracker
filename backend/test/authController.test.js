@@ -33,10 +33,30 @@ function mockQueries(implementation) {
   return () => { pool.execute = originalExecute; };
 }
 
+function mockConnection(implementation) {
+  const originalGetConnection = pool.getConnection;
+  const connection = {
+    events: [],
+    async beginTransaction() { this.events.push('begin'); },
+    async execute(sql, values) {
+      this.events.push({ sql, values });
+      return implementation(sql, values);
+    },
+    async commit() { this.events.push('commit'); },
+    async rollback() { this.events.push('rollback'); },
+    release() { this.events.push('release'); }
+  };
+  pool.getConnection = async () => connection;
+  return {
+    connection,
+    restore() { pool.getConnection = originalGetConnection; }
+  };
+}
+
 test('signup validates input and stores only a bcrypt hash', async () => {
   let inserted;
-  const restore = mockQueries(async (sql, values) => {
-    if (sql.startsWith('SELECT')) return [[]];
+  const restoreQueries = mockQueries(async () => [[]]);
+  const transaction = mockConnection(async (sql, values) => {
     inserted = values;
     return [{ insertId: 7 }];
   });
@@ -53,8 +73,12 @@ test('signup validates input and stores only a bcrypt hash', async () => {
     assert.notEqual(inserted[2], '12345678');
     assert.match(inserted[2], /^\$2[aby]\$/);
     assert.equal(await bcrypt.compare('12345678', inserted[2]), true);
+    assert.deepEqual(transaction.connection.events.map((event) => (
+      typeof event === 'string' ? event : 'query'
+    )), ['begin', 'query', 'commit', 'release']);
   } finally {
-    restore();
+    restoreQueries();
+    transaction.restore();
   }
 });
 

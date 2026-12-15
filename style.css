@@ -65,6 +65,8 @@ input:focus, select:focus { border-color: #8e82e5; box-shadow: 0 0 0 3px rgba(10
 .button-small { min-height: 38px; padding: 0 14px; font-size: 13px; }
 .auth-switch { margin: 22px 0 0; color: var(--muted); text-align: center; font-size: 13px; }
 .auth-switch a { margin-left: 3px; font-weight: 700; }
+.auth-link-button { border: 0; padding: 0; color: var(--purple); background: transparent; font-size: inherit; font-weight: 700; }
+.auth-link-button:hover { color: var(--purple-dark); text-decoration: underline; }
 .panel-footer { margin: 50px 0 0; color: #a0a6b3; font-size: 12px; }
 .mobile-brand { display: none; }
 .notice { margin: 18px 0 4px; border-radius: 7px; padding: 11px 13px; font-size: 13px; line-height: 1.45; }
