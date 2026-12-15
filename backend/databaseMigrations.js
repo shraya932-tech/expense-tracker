@@ -12,6 +12,17 @@ async function ensurePaymentSchema(database = pool) {
     );
   }
 
+  const [expenseCategoryColumns] = await database.execute(
+    `SELECT COLUMN_NAME
+     FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'expenses' AND COLUMN_NAME = 'category'`
+  );
+  if (expenseCategoryColumns.length === 0) {
+    await database.execute(
+      "ALTER TABLE expenses ADD COLUMN category VARCHAR(32) NOT NULL DEFAULT 'Other'"
+    );
+  }
+
   await database.execute(`
     CREATE TABLE IF NOT EXISTS orders (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

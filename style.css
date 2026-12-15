@@ -107,6 +107,10 @@ input:focus, select:focus { border-color: #8e82e5; box-shadow: 0 0 0 3px rgba(10
 .section-title .eyebrow { margin-bottom: 5px; }
 .section-title h2 { font-size: 18px; letter-spacing: -.4px; }
 .title-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; color: var(--purple); background: #f0efff; font-size: 22px; }
+.ai-suggestion { border-radius: 20px; padding: 6px 9px; color: #26734b; background: #eff9f3; font-size: 10px; font-weight: 700; }
+.ai-suggestion[hidden] { display: none; }
+.ai-insight-card { margin-bottom: 22px; padding: 23px; }
+.ai-insight-card p { margin: 8px 0 0; color: #535c6f; font-size: 13px; line-height: 1.6; }
 .expense-form-card form label { margin-top: 14px; font-size: 12px; }
 .expense-form-card input, .expense-form-card select { min-height: 43px; font-size: 13px; }
 .form-row { display: grid; grid-template-columns: 1fr 1.1fr; gap: 12px; }

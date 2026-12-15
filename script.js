@@ -21,7 +21,13 @@
   const leaderboardLoading = document.getElementById('leaderboardLoading');
   const leaderboardMessage = document.getElementById('leaderboardMessage');
   const leaderboardEmpty = document.getElementById('leaderboardEmpty');
+  const aiCategorySuggestion = document.getElementById('aiCategorySuggestion');
+  const insightsButton = document.getElementById('insightsButton');
+  const insightsSection = document.getElementById('insightsSection');
+  const insightsLoading = document.getElementById('insightsLoading');
+  const insightsText = document.getElementById('insightsText');
   let expenses = [];
+  let categoryPreviewTimer;
 
   function showMessage(element, text, type) {
     element.textContent = text;
@@ -273,8 +279,8 @@
     const description = descriptionInput.value.trim();
     const amount = Number(amountInput.value);
     const category = categoryInput.value;
-    if (!Number.isFinite(amount) || amount <= 0 || !description || !category) {
-      showMessage(expenseMessage, 'Enter a positive amount, a description, and a category.', 'error');
+    if (!Number.isFinite(amount) || amount <= 0 || !description) {
+      showMessage(expenseMessage, 'Enter a positive amount and a description.', 'error');
       return;
     }
 
@@ -295,6 +301,7 @@
       expenses.unshift(result.expense);
       renderExpenses();
       form.reset();
+      aiCategorySuggestion.hidden = true;
       showMessage(expenseMessage, result.message || 'Expense added successfully.', 'success');
       if (!leaderboardSection.hidden) await loadLeaderboard();
     } catch {
@@ -303,6 +310,35 @@
       submitButton.disabled = false;
       submitButton.textContent = 'Add expense';
     }
+  });
+
+  descriptionInput.addEventListener('input', () => {
+    window.clearTimeout(categoryPreviewTimer);
+    aiCategorySuggestion.hidden = true;
+    const description = descriptionInput.value.trim();
+    if (description.length < 3) return;
+    categoryPreviewTimer = window.setTimeout(async () => {
+      try {
+        const response = await authorizedFetch('/api/expenses/suggest-category', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ description })
+        });
+        if (!response) return;
+        const result = await parseResponse(response);
+        if (!response.ok || !result.category) {
+          aiCategorySuggestion.textContent = 'AI suggestion unavailable';
+          aiCategorySuggestion.hidden = false;
+          return;
+        }
+        categoryInput.value = result.category;
+        aiCategorySuggestion.textContent = `AI Suggested Category: ${result.category}`;
+        aiCategorySuggestion.hidden = false;
+      } catch {
+        aiCategorySuggestion.textContent = 'AI suggestion unavailable';
+        aiCategorySuggestion.hidden = false;
+      }
+    }, 700);
   });
 
   logoutButton.addEventListener('click', () => {
@@ -319,6 +355,31 @@
     leaderboardSection.hidden = false;
     leaderboardButton.textContent = 'Hide Leaderboard';
     await loadLeaderboard();
+  });
+  insightsButton.addEventListener('click', async () => {
+    if (!insightsSection.hidden) {
+      insightsSection.hidden = true;
+      insightsButton.textContent = 'Monthly AI Insight';
+      return;
+    }
+    insightsSection.hidden = false;
+    insightsLoading.hidden = false;
+    insightsText.textContent = '';
+    insightsButton.textContent = 'Hide AI Insight';
+    try {
+      const response = await authorizedFetch('/api/expenses/insights/monthly');
+      if (!response) return;
+      const result = await parseResponse(response);
+      if (!response.ok) {
+        insightsText.textContent = result.message || 'Could not generate an expense insight.';
+        return;
+      }
+      insightsText.textContent = result.insight;
+    } catch {
+      insightsText.textContent = 'Unable to connect to the server.';
+    } finally {
+      insightsLoading.hidden = true;
+    }
   });
 
   async function initializeDashboard() {
