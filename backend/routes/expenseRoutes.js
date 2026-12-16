@@ -3,6 +3,7 @@ const { authenticate } = require('../middleware/authMiddleware');
 const {
   createExpense,
   getExpenses,
+  updateExpenseNote,
   getExpenseReport,
   deleteExpense,
   suggestExpenseCategory,
@@ -17,6 +18,7 @@ router.get('/report', getExpenseReport);
 router.post('/suggest-category', suggestExpenseCategory);
 router.get('/insights/monthly', getMonthlyInsights);
 router.post('/', createExpense);
+router.patch('/:id', updateExpenseNote);
 router.delete('/:id', deleteExpense);
 
 module.exports = router;

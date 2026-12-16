@@ -17,6 +17,7 @@ async function createExpense(request, response) {
   const amountText = typeof body.amount === 'string' ? body.amount.trim() : String(body.amount ?? '');
   const amount = Number(amountText);
   const description = typeof body.description === 'string' ? body.description.trim() : '';
+  const note = typeof body.note === 'string' ? body.note.trim() : '';
   const category = typeof body.category === 'string' ? body.category.trim() : '';
   if (
     !/^\d+(?:\.\d{1,2})?$/.test(amountText) ||
@@ -25,10 +26,12 @@ async function createExpense(request, response) {
     amount > maximumAmount ||
     !description ||
     description.length > 500 ||
+    (body.note !== undefined && body.note !== null && typeof body.note !== 'string') ||
+    note.length > 500 ||
     (category && !allowedExpenseCategories.has(category))
   ) {
     return response.status(400).json({
-      message: 'Enter a positive amount, a description of up to 500 characters, and a valid category.'
+      message: 'Enter a positive amount, a description of up to 500 characters, an optional note of up to 500 characters, and a valid category.'
     });
   }
 
@@ -51,11 +54,11 @@ async function createExpense(request, response) {
 
     const expense = await withTransaction(pool, async (connection) => {
       const [insertResult] = await connection.execute(
-        'INSERT INTO expenses (amount, description, category, userId) VALUES (?, ?, ?, ?)',
-        [amountText, description, finalCategory, request.user.userId]
+        'INSERT INTO expenses (amount, description, note, category, userId) VALUES (?, ?, ?, ?, ?)',
+        [amountText, description, note || null, finalCategory, request.user.userId]
       );
       const [rows] = await connection.execute(
-        'SELECT id, amount, description, category, createdAt FROM expenses WHERE id = ? AND userId = ? LIMIT 1',
+        'SELECT id, amount, description, note, category, createdAt FROM expenses WHERE id = ? AND userId = ? LIMIT 1',
         [insertResult.insertId, request.user.userId]
       );
       if (rows.length === 0) {
@@ -138,7 +141,7 @@ async function getExpenses(request, response) {
     const currentPage = totalPages === 0 ? 1 : Math.min(requestedPage, totalPages);
     const offset = (currentPage - 1) * requestedLimit;
     const [expenses] = await pool.execute(
-      `SELECT id, amount, description, category, createdAt
+      `SELECT id, amount, description, note, category, createdAt
        FROM expenses
        WHERE userId = ?
        ORDER BY createdAt DESC, id DESC
@@ -166,6 +169,52 @@ async function getExpenses(request, response) {
   }
 }
 
+async function updateExpenseNote(request, response) {
+  const expenseId = Number(request.params.id);
+  const noteValue = request.body?.note;
+  if (!Number.isSafeInteger(expenseId) || expenseId < 1 || expenseId > 4294967295) {
+    return response.status(400).json({ message: 'Invalid expense id' });
+  }
+  if (typeof noteValue !== 'string' && noteValue !== null) {
+    return response.status(400).json({ message: 'Enter a note of up to 500 characters.' });
+  }
+  const note = typeof noteValue === 'string' ? noteValue.trim() : '';
+  if (note.length > 500) {
+    return response.status(400).json({ message: 'Enter a note of up to 500 characters.' });
+  }
+
+  try {
+    const result = await withTransaction(pool, async (connection) => {
+      const [expenses] = await connection.execute(
+        'SELECT id FROM expenses WHERE id = ? AND userId = ? FOR UPDATE',
+        [expenseId, request.user.userId]
+      );
+      if (expenses.length === 0) {
+        return { statusCode: 404, message: 'Expense not found' };
+      }
+
+      await connection.execute(
+        'UPDATE expenses SET note = ? WHERE id = ? AND userId = ?',
+        [note || null, expenseId, request.user.userId]
+      );
+      const [updatedExpenses] = await connection.execute(
+        'SELECT note FROM expenses WHERE id = ? AND userId = ? LIMIT 1',
+        [expenseId, request.user.userId]
+      );
+      if (updatedExpenses.length === 0) {
+        throw new Error('Updated expense could not be retrieved.');
+      }
+      return { statusCode: 200, note: updatedExpenses[0].note };
+    });
+    if (result.statusCode !== 200) {
+      return response.status(result.statusCode).json({ message: result.message });
+    }
+    return response.status(200).json({ message: 'Expense note updated successfully', note: result.note });
+  } catch (error) {
+    return sendServerError(response, 'Updating expense note', error);
+  }
+}
+
 async function getExpenseReport(request, response) {
   const { start, end } = request.query || {};
   const startEpoch = typeof start === 'string' && /^\d+$/.test(start) ? Number(start) : NaN;
@@ -180,7 +229,7 @@ async function getExpenseReport(request, response) {
 
   try {
     const [expenses] = await pool.execute(
-      `SELECT id, amount, description, category, createdAt
+      `SELECT id, amount, description, note, category, createdAt
        FROM expenses
        WHERE userId = ? AND createdAt >= FROM_UNIXTIME(?) AND createdAt < FROM_UNIXTIME(?)
        ORDER BY createdAt DESC, id DESC`,
@@ -227,6 +276,7 @@ async function deleteExpense(request, response) {
 module.exports = {
   createExpense,
   getExpenses,
+  updateExpenseNote,
   getExpenseReport,
   deleteExpense,
   suggestExpenseCategory,

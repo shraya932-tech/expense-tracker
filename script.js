@@ -6,6 +6,7 @@
   const dashboardMessage = document.getElementById('dashboardMessage');
   const expenseMessage = document.getElementById('expenseMessage');
   const descriptionInput = document.getElementById('expenseDescription');
+  const noteInput = document.getElementById('expenseNote');
   const amountInput = document.getElementById('expenseAmount');
   const categoryInput = document.getElementById('expenseCategory');
   const submitButton = document.getElementById('expenseSubmit');
@@ -142,6 +143,8 @@
         .format(Number(expense.amount));
       const descriptionCell = document.createElement('td');
       descriptionCell.textContent = expense.description;
+      const noteCell = document.createElement('td');
+      noteCell.textContent = expense.note || '—';
       const categoryCell = document.createElement('td');
       const category = document.createElement('span');
       category.className = 'category-pill';
@@ -156,8 +159,15 @@
       deleteButton.textContent = 'Delete';
       deleteButton.setAttribute('aria-label', `Delete expense ${expense.id}`);
       deleteButton.addEventListener('click', () => removeExpense(expense, deleteButton));
+      const editNoteButton = document.createElement('button');
+      editNoteButton.type = 'button';
+      editNoteButton.className = 'row-action';
+      editNoteButton.textContent = 'Edit note';
+      editNoteButton.setAttribute('aria-label', `Edit note for expense ${expense.id}`);
+      editNoteButton.addEventListener('click', () => editExpenseNote(expense, editNoteButton));
+      actionCell.append(editNoteButton);
       actionCell.append(deleteButton);
-      row.append(idCell, amountCell, descriptionCell, categoryCell, dateCell, actionCell);
+      row.append(idCell, amountCell, descriptionCell, noteCell, categoryCell, dateCell, actionCell);
       expenseList.append(row);
     }
 
@@ -618,10 +628,44 @@
     }
   }
 
+  async function editExpenseNote(expense, button) {
+    const enteredNote = window.prompt('Edit note', expense.note || '');
+    if (enteredNote === null) return;
+
+    const note = enteredNote.trim();
+    if (note.length > 500) {
+      showMessage(expenseMessage, 'Enter a note of up to 500 characters.', 'error');
+      return;
+    }
+
+    button.disabled = true;
+    try {
+      const response = await authorizedFetch(`/api/expenses/${encodeURIComponent(expense.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note })
+      });
+      if (!response) return;
+      const result = await parseResponse(response);
+      if (!response.ok) {
+        showMessage(expenseMessage, result.message || 'Could not update the expense note.', 'error');
+        button.disabled = false;
+        return;
+      }
+
+      await loadExpenses(pagination.currentPage);
+      showMessage(expenseMessage, result.message || 'Expense note updated successfully.', 'success');
+    } catch {
+      button.disabled = false;
+      showMessage(expenseMessage, 'Unable to connect to the server. Please try again.', 'error');
+    }
+  }
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     expenseMessage.hidden = true;
     const description = descriptionInput.value.trim();
+    const note = noteInput.value.trim();
     const amount = Number(amountInput.value);
     const category = categoryInput.value;
     if (!Number.isFinite(amount) || amount <= 0 || !description) {
@@ -635,7 +679,7 @@
       const response = await authorizedFetch('/api/expenses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: amount.toFixed(2), description, category })
+        body: JSON.stringify({ amount: amount.toFixed(2), description, note, category })
       });
       if (!response) return;
       const result = await parseResponse(response);

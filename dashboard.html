@@ -196,6 +196,8 @@
           </div>
           <label for="expenseDescription">Description</label>
           <input id="expenseDescription" name="description" type="text" maxlength="500" placeholder="What did you spend on?" required>
+          <label for="expenseNote">Note <span class="optional-label">Optional</span></label>
+          <input id="expenseNote" name="note" type="text" maxlength="500" placeholder="Enter a short description">
           <div class="form-actions">
             <button class="button button-primary" id="expenseSubmit" type="submit">Add expense</button>
           </div>
@@ -225,7 +227,7 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th scope="col">ID</th><th scope="col" class="amount-column">Amount</th><th scope="col">Description</th><th scope="col">Category</th><th scope="col">Date</th><th scope="col"><span class="visually-hidden">Action</span></th></tr>
+              <tr><th scope="col">ID</th><th scope="col" class="amount-column">Amount</th><th scope="col">Description</th><th scope="col">Note</th><th scope="col">Category</th><th scope="col">Date</th><th scope="col"><span class="visually-hidden">Action</span></th></tr>
             </thead>
             <tbody id="expenseList"></tbody>
           </table>

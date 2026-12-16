@@ -4,6 +4,7 @@ const pool = require('../db');
 const {
   createExpense,
   getExpenses,
+  updateExpenseNote,
   getExpenseReport,
   deleteExpense
 } = require('../controllers/expenseController');
@@ -67,6 +68,7 @@ test('expense creation validates input and uses the authenticated user id', asyn
       id: 31,
       amount: '25.50',
       description: 'Lunch',
+      note: null,
       category: 'Food',
       createdAt: new Date('2026-12-10T08:30:00Z')
     }]];
@@ -84,12 +86,38 @@ test('expense creation validates input and uses the authenticated user id', asyn
     assert.equal(result.statusCode, 201);
     assert.equal(result.body.expense.id, 31);
     const queries = mock.connection.events.filter((event) => typeof event === 'object');
-    assert.deepEqual(queries[0].values, ['25.50', 'Lunch', 'Food', 17]);
-    assert.match(queries[0].sql, /VALUES\s*\(\?,\s*\?,\s*\?,\s*\?\)/);
+    assert.deepEqual(queries[0].values, ['25.50', 'Lunch', null, 'Food', 17]);
+    assert.match(queries[0].sql, /VALUES\s*\(\?,\s*\?,\s*\?,\s*\?,\s*\?\)/);
     assert.deepEqual(queries[1].values, [31, 17]);
     assert.deepEqual(mock.connection.events.map((event) => typeof event === 'string' ? event : 'query'), [
       'begin', 'query', 'query', 'commit', 'release'
     ]);
+  } finally {
+    mock.restore();
+  }
+});
+
+test('expense creation trims and stores an optional note', async () => {
+  const mock = mockConnection(async (sql, values) => {
+    if (sql.startsWith('INSERT')) {
+      assert.deepEqual(values, ['25.50', 'Lunch', 'Paid with cash', 'Food', 17]);
+      return [{ insertId: 32 }];
+    }
+    return [[{
+      id: 32,
+      amount: '25.50',
+      description: 'Lunch',
+      note: 'Paid with cash',
+      category: 'Food',
+      createdAt: new Date('2026-12-10T08:30:00Z')
+    }]];
+  });
+  try {
+    const result = await callHandler(createExpense, {
+      body: { amount: '25.50', description: 'Lunch', note: ' Paid with cash ', category: 'Food' }
+    });
+    assert.equal(result.statusCode, 201);
+    assert.equal(result.body.expense.note, 'Paid with cash');
   } finally {
     mock.restore();
   }
@@ -117,6 +145,7 @@ test('expense pagination counts and fetches only the authenticated user records'
         id: index + 1,
         amount: '12.00',
         description: 'Bus',
+        note: 'Monthly pass',
         category: 'Travel',
         createdAt: new Date()
       }))];
@@ -131,6 +160,7 @@ test('expense pagination counts and fetches only the authenticated user records'
       });
       assert.equal(result.statusCode, 200);
       assert.equal(result.body.expenses.length, scenario.rowCount);
+      if (scenario.rowCount > 0) assert.equal(result.body.expenses[0].note, 'Monthly pass');
       assert.equal(result.body.totalAmount, '123.45');
       assert.deepEqual(result.body.pagination, {
         currentPage: scenario.currentPage,
@@ -145,6 +175,7 @@ test('expense pagination counts and fetches only the authenticated user records'
       assert.match(queries[0].sql, /COUNT\(\*\).*SUM\(amount\).*WHERE userId = \?/);
       assert.deepEqual(queries[0].values, [22]);
       assert.match(queries[1].sql, /WHERE userId = \?/);
+      assert.match(queries[1].sql, /SELECT id, amount, description, note, category, createdAt/);
       assert.match(queries[1].sql, /ORDER BY createdAt DESC, id DESC/);
       assert.match(queries[1].sql, /LIMIT \? OFFSET \?/);
       assert.deepEqual(queries[1].values, [
@@ -155,6 +186,54 @@ test('expense pagination counts and fetches only the authenticated user records'
     } finally {
       restore();
     }
+  }
+});
+
+test('expense note update is user-scoped, parameterized, and transactional', async () => {
+  const queries = [];
+  let note = 'Old note';
+  let exists = true;
+  const mock = mockConnection(async (sql, values) => {
+    queries.push({ sql, values });
+    if (sql.startsWith('SELECT id FROM expenses')) return [exists ? [{ id: 31 }] : []];
+    if (sql.startsWith('UPDATE expenses')) {
+      note = values[0];
+      return [{ affectedRows: 1 }];
+    }
+    if (sql.startsWith('SELECT note FROM expenses')) return [[{ note }]];
+    return [[]];
+  });
+  try {
+    const updated = await callHandler(updateExpenseNote, {
+      params: { id: '31' },
+      body: { note: '  Taxi to airport  ' },
+      user: { userId: 22 }
+    });
+    assert.equal(updated.statusCode, 200);
+    assert.equal(updated.body.note, 'Taxi to airport');
+    assert.deepEqual(queries[0].values, [31, 22]);
+    assert.match(queries[0].sql, /WHERE id = \? AND userId = \? FOR UPDATE/);
+    assert.deepEqual(queries[1].values, ['Taxi to airport', 31, 22]);
+    assert.match(queries[1].sql, /UPDATE expenses SET note = \? WHERE id = \? AND userId = \?/);
+    assert.ok(mock.connection.events.includes('commit'));
+
+    queries.length = 0;
+    exists = false;
+    const anotherUsersExpense = await callHandler(updateExpenseNote, {
+      params: { id: '31' },
+      body: { note: 'Private note' },
+      user: { userId: 99 }
+    });
+    assert.equal(anotherUsersExpense.statusCode, 404);
+    assert.equal(queries.some((query) => query.sql.startsWith('UPDATE')), false);
+
+    const tooLong = await callHandler(updateExpenseNote, {
+      params: { id: '31' },
+      body: { note: 'x'.repeat(501) }
+    });
+    assert.equal(tooLong.statusCode, 400);
+  } finally {
+    mock.restore();
   }
 });
 
@@ -194,7 +273,14 @@ test('expense report is date-filtered and scoped to the authenticated user', asy
   let query;
   const restore = mockQueries(async (sql, values) => {
     query = { sql, values };
-    return [[{ id: 4, amount: '12.00', description: 'Bus', category: 'Travel', createdAt: new Date() }]];
+    return [[{
+      id: 4,
+      amount: '12.00',
+      description: 'Bus',
+      note: 'Monthly pass',
+      category: 'Travel',
+      createdAt: new Date()
+    }]];
   });
   try {
     const result = await callHandler(getExpenseReport, {
@@ -203,6 +289,8 @@ test('expense report is date-filtered and scoped to the authenticated user', asy
     });
     assert.equal(result.statusCode, 200);
     assert.equal(result.body.expenses.length, 1);
+    assert.equal(result.body.expenses[0].note, 'Monthly pass');
+    assert.match(query.sql, /SELECT id, amount, description, note, category, createdAt/);
     assert.match(query.sql, /WHERE userId = \? AND createdAt >= FROM_UNIXTIME\(\?\) AND createdAt < FROM_UNIXTIME\(\?\)/);
     assert.deepEqual(query.values, [22, 1798761600, 1798848000]);
 

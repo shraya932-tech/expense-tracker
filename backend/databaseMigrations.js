@@ -1,4 +1,5 @@
 const pool = require('./db');
+const expenseNoteMigration = require('./migrations/20261216_add_note_to_expenses');
 
 async function ensurePaymentSchema(database = pool) {
   const [columns] = await database.execute(
@@ -22,6 +23,8 @@ async function ensurePaymentSchema(database = pool) {
       "ALTER TABLE expenses ADD COLUMN category VARCHAR(32) NOT NULL DEFAULT 'Other'"
     );
   }
+
+  await expenseNoteMigration.up(database);
 
   await database.execute(`
     CREATE TABLE IF NOT EXISTS orders (

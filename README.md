@@ -71,7 +71,8 @@ Check database connectivity at **http://localhost:5000/api/health**. It should r
 - `POST /password/resetpassword/:id` accepts `password` and `confirmPassword`; the password hash update and reset-token deactivation occur in one MySQL transaction.
 - `GET /api/expenses?page=1&limit=10` requires a Bearer token and returns the authenticated user's expenses, ordered newest first, with `pagination` metadata and the user's total expense amount. Supported limits are 5, 10, 25, 50, and 100 (default 10). Invalid page or limit values return `400`; page numbers past the last page resolve to the last page, and an empty account returns an empty list with zero total pages. The dashboard saves the selected page size in browser local storage.
 - `GET /api/expenses/report?start=<unix-seconds>&end=<unix-seconds>` requires a Bearer token and returns only that user's expenses in the selected report interval. The dashboard uses this date-filtered endpoint to preserve financial reports while the recent-expenses list is paginated.
-- `POST /api/expenses` requires a Bearer token and accepts `amount`, `description`, and `category`.
+- `POST /api/expenses` requires a Bearer token and accepts `amount`, `description`, `category`, and an optional `note` (up to 500 characters).
+- `PATCH /api/expenses/:id` requires a Bearer token and updates the optional `note` only when the expense belongs to the authenticated user.
 - `DELETE /api/expenses/:id` requires a Bearer token and deletes only when both the expense ID and authenticated user ID match. Expense creation and deletion use MySQL transactions, and a failed write is rolled back.
 
 Expense request example:
@@ -84,11 +85,12 @@ Content-Type: application/json
 {
   "amount": "18.75",
   "description": "Lunch",
-  "category": "Food"
+  "category": "Food",
+  "note": "Bought on the way home"
 }
 ```
 
-Allowed categories: `Food`, `Petrol`, `Salary`, `Shopping`, `Travel`, `Entertainment`, `Bills`, `Healthcare`, `Education`, and `Other`. Do not send `userId`; the backend takes it only from the verified JWT claim. Missing, invalid, or expired tokens return `401`; invalid expense data returns `400`; adding returns `201`; fetching and successful deletion return `200`; an expense not owned by the caller returns `404`.
+Allowed categories: `Food`, `Petrol`, `Salary`, `Shopping`, `Travel`, `Entertainment`, `Bills`, `Healthcare`, `Education`, and `Other`. Do not send `userId`; the backend takes it only from the verified JWT claim. Missing, invalid, or expired tokens return `401`; invalid expense data returns `400`; adding returns `201`; fetching, updating, and successful deletion return `200`; an expense not owned by the caller returns `404`.
 
 The JWT is kept in `sessionStorage` and sent in the `Authorization: Bearer ...` header for profile, fetch, add, and delete requests. A `401` clears the token and redirects to login.
 
@@ -117,22 +119,23 @@ Content-Type: application/json
 }
 ```
 
-For a new database, `database.sql` creates the `ForgotPasswordRequests` table. Existing databases receive it at server startup. This codebase uses `mysql2/promise` and SQL migrations, not Sequelize models.
+For a new database, `database.sql` creates the `ForgotPasswordRequests` table and the optional `expenses.note` column. Existing databases receive the note column through `backend/migrations/20261216_add_note_to_expenses.js`, called by the existing `ensurePaymentSchema` startup migration runner. That migration exports idempotent `up(database)` and `down(database)` methods. The project uses `mysql2/promise` and this custom SQL migration runner; Sequelize CLI and Sequelize models are not configured.
 
 ## Manual verification
 
 1. Register and log in; verify the dashboard welcomes the user.
 2. Add an expense and confirm it appears in the table and total.
-3. Refresh the dashboard; the expense should remain because it is stored in MySQL.
-4. Delete the expense and confirm it disappears. Cancel the confirmation once to verify it remains.
-5. Select 5, 10, 25, 50, or 100 expenses per page and use the page controls to navigate. The selected page size persists after refresh; controls disable at the first and last pages, and the list loading and empty states are shown as appropriate.
-6. Log in with a second account; it must not see the first account's expenses. A delete request for another user's expense returns `404`.
-7. Log out, then open `/dashboard.html` or call `/api/expenses`; the page redirects to login and the API returns `401`.
-8. Check expense rows with:
+3. Add an expense with and without a note; confirm notes display in the expense list and can be edited with **Edit note**.
+4. Refresh the dashboard; expenses and notes should remain because they are stored in MySQL.
+5. Delete the expense and confirm it disappears. Cancel the confirmation once to verify it remains.
+6. Select 5, 10, 25, 50, or 100 expenses per page and use the page controls to navigate. The selected page size persists after refresh; controls disable at the first and last pages, and the list loading and empty states are shown as appropriate.
+7. Log in with a second account; it must not see the first account's expenses. A delete request for another user's expense returns `404`.
+8. Log out, then open `/dashboard.html` or call `/api/expenses`; the page redirects to login and the API returns `401`.
+9. Check expense rows with:
 
    ```sql
    USE expense_tracker;
-   SELECT id, amount, description, category, userId, createdAt FROM expenses;
+   SELECT id, amount, description, note, category, userId, createdAt FROM expenses;
    ```
 
 ## Premium membership (Cashfree TEST)

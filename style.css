@@ -143,6 +143,7 @@ input:focus, select:focus { border-color: #8e82e5; box-shadow: 0 0 0 3px rgba(10
 .report-expense-amount { color: #a34a53 !important; }
 .report-loading { margin: 24px 0; color: var(--muted); font-size: 13px; }
 .expense-form-card form label { margin-top: 14px; font-size: 12px; }
+.optional-label { margin-left: 4px; color: var(--muted); font-size: 10px; font-weight: 400; }
 .expense-form-card input, .expense-form-card select { min-height: 43px; font-size: 13px; }
 .form-row { display: grid; grid-template-columns: 1fr 1.1fr; gap: 12px; }
 .amount-field { position: relative; }

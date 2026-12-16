@@ -43,3 +43,12 @@ test('startup migration creates the one-time password reset request table', asyn
   assert.match(resetTable, /isActive BOOLEAN NOT NULL DEFAULT TRUE/);
   assert.match(resetTable, /FOREIGN KEY \(userId\) REFERENCES users \(id\) ON DELETE CASCADE/);
 });
+
+test('startup migration applies the expense note migration', async () => {
+  const database = createDatabase({ indexExists: true });
+  await ensurePaymentSchema(database);
+  const noteColumn = database.queries.find((sql) =>
+    sql === 'ALTER TABLE expenses ADD COLUMN note VARCHAR(500) NULL AFTER description'
+  );
+  assert.ok(noteColumn);
+});
