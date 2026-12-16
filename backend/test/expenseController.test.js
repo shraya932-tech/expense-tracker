@@ -1,9 +1,14 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const pool = require('../db');
-const { createExpense, getExpenses, deleteExpense } = require('../controllers/expenseController');
+const {
+  createExpense,
+  getExpenses,
+  getExpenseReport,
+  deleteExpense
+} = require('../controllers/expenseController');
 
-async function callHandler(handler, { body = {}, params = {}, user = { userId: 17 } } = {}) {
+async function callHandler(handler, { body = {}, params = {}, query = {}, user = { userId: 17 } } = {}) {
   const result = { statusCode: 200, body: undefined };
   const response = {
     status(code) {
@@ -15,7 +20,7 @@ async function callHandler(handler, { body = {}, params = {}, user = { userId: 1
       return this;
     }
   };
-  await handler({ body, params, user }, response);
+  await handler({ body, params, query, user }, response);
   return result;
 }
 
@@ -90,18 +95,98 @@ test('expense creation validates input and uses the authenticated user id', asyn
   }
 });
 
-test('expense fetch is scoped to the authenticated user', async () => {
+test('expense pagination counts and fetches only the authenticated user records', async () => {
+  const scenarios = [
+    { page: '1', count: 4, rowCount: 4, currentPage: 1, totalPages: 1, offset: 0 },
+    { page: undefined, count: 10, rowCount: 10, currentPage: 1, totalPages: 1, offset: 0 },
+    { page: '2', count: 25, rowCount: 10, currentPage: 2, totalPages: 3, offset: 10 },
+    { page: '99', count: 25, rowCount: 5, currentPage: 3, totalPages: 3, offset: 20 },
+    { page: '1', count: 0, rowCount: 0, currentPage: 1, totalPages: 0, offset: 0 }
+  ];
+
+  for (const scenario of scenarios) {
+    const queries = [];
+    const restore = mockQueries(async (sql, values) => {
+      queries.push({ sql, values });
+      if (sql.includes('COUNT(*)')) {
+        return [[{ totalExpenses: scenario.count, totalAmount: '123.45' }]];
+      }
+      return [[...Array(scenario.rowCount)].map((_, index) => ({
+        id: index + 1,
+        amount: '12.00',
+        description: 'Bus',
+        category: 'Travel',
+        createdAt: new Date()
+      }))];
+    });
+    try {
+      const result = await callHandler(getExpenses, {
+        query: scenario.page === undefined ? {} : { page: scenario.page },
+        user: { userId: 22 }
+      });
+      assert.equal(result.statusCode, 200);
+      assert.equal(result.body.expenses.length, scenario.rowCount);
+      assert.equal(result.body.totalAmount, '123.45');
+      assert.deepEqual(result.body.pagination, {
+        currentPage: scenario.currentPage,
+        totalPages: scenario.totalPages,
+        totalExpenses: scenario.count,
+        limit: 10,
+        hasNextPage: scenario.currentPage < scenario.totalPages,
+        hasPreviousPage: scenario.currentPage > 1,
+        nextPage: scenario.currentPage < scenario.totalPages ? scenario.currentPage + 1 : null,
+        previousPage: scenario.currentPage > 1 ? scenario.currentPage - 1 : null
+      });
+      assert.match(queries[0].sql, /COUNT\(\*\).*SUM\(amount\).*WHERE userId = \?/);
+      assert.deepEqual(queries[0].values, [22]);
+      assert.match(queries[1].sql, /WHERE userId = \?/);
+      assert.match(queries[1].sql, /ORDER BY createdAt DESC, id DESC/);
+      assert.match(queries[1].sql, /LIMIT \? OFFSET \?/);
+      assert.deepEqual(queries[1].values, [22, 10, scenario.offset]);
+    } finally {
+      restore();
+    }
+  }
+});
+
+test('expense pagination rejects invalid page numbers without querying the database', async () => {
+  let queryCount = 0;
+  const restore = mockQueries(async () => {
+    queryCount += 1;
+    return [[]];
+  });
+  try {
+    for (const page of ['0', '-1', 'abc', '1.5', '01', '9007199254740992']) {
+      const result = await callHandler(getExpenses, { query: { page } });
+      assert.equal(result.statusCode, 400);
+      assert.equal(result.body.message, 'Page must be a positive integer.');
+    }
+    assert.equal(queryCount, 0);
+  } finally {
+    restore();
+  }
+});
+
+test('expense report is date-filtered and scoped to the authenticated user', async () => {
   let query;
   const restore = mockQueries(async (sql, values) => {
     query = { sql, values };
     return [[{ id: 4, amount: '12.00', description: 'Bus', category: 'Travel', createdAt: new Date() }]];
   });
   try {
-    const result = await callHandler(getExpenses, { user: { userId: 22 } });
+    const result = await callHandler(getExpenseReport, {
+      query: { start: '1798761600', end: '1798848000' },
+      user: { userId: 22 }
+    });
     assert.equal(result.statusCode, 200);
     assert.equal(result.body.expenses.length, 1);
-    assert.match(query.sql, /WHERE userId = \?/);
-    assert.deepEqual(query.values, [22]);
+    assert.match(query.sql, /WHERE userId = \? AND createdAt >= FROM_UNIXTIME\(\?\) AND createdAt < FROM_UNIXTIME\(\?\)/);
+    assert.deepEqual(query.values, [22, 1798761600, 1798848000]);
+
+    const invalid = await callHandler(getExpenseReport, {
+      query: { start: 'invalid', end: '1798848000' }
+    });
+    assert.equal(invalid.statusCode, 400);
   } finally {
     restore();
   }

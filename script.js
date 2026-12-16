@@ -10,6 +10,11 @@
   const categoryInput = document.getElementById('expenseCategory');
   const submitButton = document.getElementById('expenseSubmit');
   const expenseList = document.getElementById('expenseList');
+  const expensesLoading = document.getElementById('expensesLoading');
+  const expensePagination = document.getElementById('expensePagination');
+  const previousExpensePageButton = document.getElementById('previousExpensePage');
+  const nextExpensePageButton = document.getElementById('nextExpensePage');
+  const expensePageStatus = document.getElementById('expensePageStatus');
   const emptyState = document.getElementById('emptyState');
   const logoutButton = document.getElementById('logoutButton');
   const premiumButton = document.getElementById('premiumButton');
@@ -41,8 +46,20 @@
   const downloadReportLabel = document.getElementById('downloadReportLabel');
   const reportAccessNote = document.getElementById('reportAccessNote');
   let expenses = [];
-  let expensesReady = false;
+  let totalExpenseAmount = 0;
+  let pagination = {
+    currentPage: 1,
+    totalPages: 0,
+    totalExpenses: 0,
+    hasNextPage: false,
+    hasPreviousPage: false,
+    nextPage: null,
+    previousPage: null
+  };
+  let reportExpenses = [];
+  let reportDataReady = false;
   let reportDataFailed = false;
+  let reportRequestId = 0;
   let isPremiumAccount = false;
   let reportPeriod = 'daily';
   let reportView = 'all';
@@ -92,14 +109,17 @@
       expenseList.append(row);
     }
 
-    const total = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
     document.getElementById('totalExpenses').textContent = new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency: 'USD'
-    }).format(total);
+    }).format(totalExpenseAmount);
     document.getElementById('expenseCount').textContent =
-      `${expenses.length} ${expenses.length === 1 ? 'entry' : 'entries'}`;
+      `${pagination.totalExpenses} ${pagination.totalExpenses === 1 ? 'entry' : 'entries'}`;
     emptyState.hidden = expenses.length > 0;
+    expensePagination.hidden = pagination.totalPages === 0;
+    expensePageStatus.textContent = `Page ${pagination.currentPage} of ${pagination.totalPages}`;
+    previousExpensePageButton.disabled = !pagination.hasPreviousPage;
+    nextExpensePageButton.disabled = !pagination.hasNextPage;
     if (!reportsSection.hidden) renderFinancialReport();
   }
 
@@ -144,7 +164,7 @@
   }
 
   function getPeriodExpenses(range) {
-    return expenses
+    return reportExpenses
       .map((expense) => ({
         date: new Date(expense.createdAt),
         description: expense.description,
@@ -177,7 +197,7 @@
       reportResults.hidden = true;
       return;
     }
-    if (!expensesReady) {
+    if (!reportDataReady) {
       reportLoading.textContent = 'Loading report data…';
       reportLoading.hidden = false;
       reportResults.hidden = true;
@@ -320,29 +340,83 @@
     return response;
   }
 
-  async function loadExpenses() {
+  async function loadExpenses(page = 1) {
+    expensesLoading.hidden = false;
+    emptyState.hidden = true;
+    previousExpensePageButton.disabled = true;
+    nextExpensePageButton.disabled = true;
     try {
-      const response = await authorizedFetch('/api/expenses');
+      const response = await authorizedFetch(`/api/expenses?page=${encodeURIComponent(page)}`);
       if (!response) return false;
       const result = await parseResponse(response);
       if (!response.ok) {
-        reportDataFailed = true;
-        expensesReady = true;
         showMessage(dashboardMessage, result.message || 'Could not load expenses.', 'error');
-        renderFinancialReport();
         return false;
       }
+      if (
+        !Array.isArray(result.expenses) ||
+        !result.pagination ||
+        typeof result.totalAmount !== 'string' ||
+        !Number.isFinite(Number(result.totalAmount))
+      ) {
+        throw new Error('The server returned invalid expense pagination data.');
+      }
       expenses = result.expenses;
-      expensesReady = true;
-      reportDataFailed = false;
+      totalExpenseAmount = Number(result.totalAmount);
+      pagination = result.pagination;
       renderExpenses();
       return true;
-    } catch {
-      reportDataFailed = true;
-      expensesReady = true;
-      showMessage(dashboardMessage, 'Unable to connect to the server. Please try again.', 'error');
-      renderFinancialReport();
+    } catch (error) {
+      showMessage(
+        dashboardMessage,
+        error.message === 'The server returned invalid expense pagination data.'
+          ? error.message
+          : 'Unable to connect to the server. Please try again.',
+        'error'
+      );
       return false;
+    } finally {
+      expensesLoading.hidden = true;
+      if (pagination.totalPages > 0) {
+        previousExpensePageButton.disabled = !pagination.hasPreviousPage;
+        nextExpensePageButton.disabled = !pagination.hasNextPage;
+      }
+    }
+  }
+
+  async function loadReportExpenses() {
+    const range = getReportRange();
+    if (!range) {
+      reportDataReady = true;
+      reportDataFailed = false;
+      renderFinancialReport();
+      return;
+    }
+
+    const requestId = ++reportRequestId;
+    reportDataReady = false;
+    reportDataFailed = false;
+    renderFinancialReport();
+    try {
+      const start = Math.floor(range.start.getTime() / 1000);
+      const end = Math.floor(range.end.getTime() / 1000);
+      const response = await authorizedFetch(`/api/expenses/report?start=${start}&end=${end}`);
+      if (!response || requestId !== reportRequestId) return;
+      const result = await parseResponse(response);
+      if (!response.ok) {
+        throw new Error(result.message || 'Could not load report data.');
+      }
+      if (!Array.isArray(result.expenses)) {
+        throw new Error('The server returned invalid report data.');
+      }
+      reportExpenses = result.expenses;
+      reportDataReady = true;
+      renderFinancialReport();
+    } catch {
+      if (requestId !== reportRequestId) return;
+      reportDataFailed = true;
+      reportDataReady = true;
+      renderFinancialReport();
     }
   }
 
@@ -479,8 +553,8 @@
         button.disabled = false;
         return;
       }
-      expenses = expenses.filter((item) => item.id !== expense.id);
-      renderExpenses();
+      await loadExpenses(pagination.currentPage);
+      if (!reportsSection.hidden) await loadReportExpenses();
       showMessage(expenseMessage, result.message || 'Expense deleted successfully.', 'success');
       if (!leaderboardSection.hidden) await loadLeaderboard();
     } catch {
@@ -514,8 +588,8 @@
         showMessage(expenseMessage, result.message || 'Could not add the expense.', 'error');
         return;
       }
-      expenses.unshift(result.expense);
-      renderExpenses();
+      await loadExpenses(1);
+      if (!reportsSection.hidden) await loadReportExpenses();
       form.reset();
       aiCategorySuggestion.hidden = true;
       showMessage(expenseMessage, result.message || 'Expense added successfully.', 'success');
@@ -561,6 +635,12 @@
     sessionStorage.removeItem(tokenStorageKey);
     window.location.replace('login.html');
   });
+  previousExpensePageButton.addEventListener('click', () => {
+    if (pagination.hasPreviousPage) loadExpenses(pagination.previousPage);
+  });
+  nextExpensePageButton.addEventListener('click', () => {
+    if (pagination.hasNextPage) loadExpenses(pagination.nextPage);
+  });
   premiumButton.addEventListener('click', buyPremiumMembership);
   reportsButton.addEventListener('click', () => {
     const isOpening = reportsSection.hidden;
@@ -568,7 +648,7 @@
     reportsButton.setAttribute('aria-expanded', String(isOpening));
     reportsButton.textContent = isOpening ? 'Hide Reports' : 'Financial Reports';
     if (isOpening) {
-      renderFinancialReport();
+      loadReportExpenses();
       reportsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   });
@@ -578,7 +658,7 @@
       document.querySelectorAll('[data-report-period]').forEach((tab) => {
         tab.setAttribute('aria-pressed', String(tab === button));
       });
-      renderFinancialReport();
+      if (!reportsSection.hidden) loadReportExpenses();
     });
   });
   document.querySelectorAll('[data-report-view]').forEach((button) => {
@@ -590,7 +670,7 @@
       renderFinancialReport();
     });
   });
-  reportDateInput.addEventListener('change', renderFinancialReport);
+  reportDateInput.addEventListener('change', loadReportExpenses);
   downloadReportButton.addEventListener('click', downloadFinancialReport);
   reportDateInput.value = formatReportDateInput(new Date());
   leaderboardButton.addEventListener('click', async () => {

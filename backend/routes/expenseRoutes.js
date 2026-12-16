@@ -1,11 +1,19 @@
 const express = require('express');
 const { authenticate } = require('../middleware/authMiddleware');
-const { createExpense, getExpenses, deleteExpense, suggestExpenseCategory, getMonthlyInsights } = require('../controllers/expenseController');
+const {
+  createExpense,
+  getExpenses,
+  getExpenseReport,
+  deleteExpense,
+  suggestExpenseCategory,
+  getMonthlyInsights
+} = require('../controllers/expenseController');
 
 const router = express.Router();
 
 router.use(authenticate);
 router.get('/', getExpenses);
+router.get('/report', getExpenseReport);
 router.post('/suggest-category', suggestExpenseCategory);
 router.get('/insights/monthly', getMonthlyInsights);
 router.post('/', createExpense);

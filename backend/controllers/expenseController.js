@@ -4,6 +4,7 @@ const { expenseCategories, categorizeExpense, summarizeExpenses } = require('../
 
 const allowedExpenseCategories = new Set(expenseCategories);
 const maximumAmount = 99999999.99;
+const expensePageLimit = 10;
 
 function sendServerError(response, operation, error) {
   console.error(`${operation} failed:`, error.message);
@@ -107,14 +108,77 @@ async function getMonthlyInsights(request, response) {
 }
 
 async function getExpenses(request, response) {
+  const pageText = request.query?.page;
+  const requestedPage = pageText === undefined ? 1 : Number(pageText);
+  if (
+    (pageText !== undefined && (typeof pageText !== 'string' || !/^[1-9]\d*$/.test(pageText))) ||
+    !Number.isSafeInteger(requestedPage) ||
+    requestedPage < 1
+  ) {
+    return response.status(400).json({ message: 'Page must be a positive integer.' });
+  }
+
+  try {
+    const [totals] = await pool.execute(
+      'SELECT COUNT(*) AS totalExpenses, COALESCE(SUM(amount), 0) AS totalAmount FROM expenses WHERE userId = ?',
+      [request.user.userId]
+    );
+    const totalExpenses = Number(totals[0].totalExpenses);
+    const totalPages = Math.ceil(totalExpenses / expensePageLimit);
+    const currentPage = totalPages === 0 ? 1 : Math.min(requestedPage, totalPages);
+    const offset = (currentPage - 1) * expensePageLimit;
+    const [expenses] = await pool.execute(
+      `SELECT id, amount, description, category, createdAt
+       FROM expenses
+       WHERE userId = ?
+       ORDER BY createdAt DESC, id DESC
+       LIMIT ? OFFSET ?`,
+      [request.user.userId, expensePageLimit, offset]
+    );
+    const hasNextPage = currentPage < totalPages;
+    const hasPreviousPage = currentPage > 1;
+    return response.status(200).json({
+      expenses,
+      totalAmount: String(totals[0].totalAmount),
+      pagination: {
+        currentPage,
+        totalPages,
+        totalExpenses,
+        limit: expensePageLimit,
+        hasNextPage,
+        hasPreviousPage,
+        nextPage: hasNextPage ? currentPage + 1 : null,
+        previousPage: hasPreviousPage ? currentPage - 1 : null
+      }
+    });
+  } catch (error) {
+    return sendServerError(response, 'Fetching expenses', error);
+  }
+}
+
+async function getExpenseReport(request, response) {
+  const { start, end } = request.query || {};
+  const startEpoch = typeof start === 'string' && /^\d+$/.test(start) ? Number(start) : NaN;
+  const endEpoch = typeof end === 'string' && /^\d+$/.test(end) ? Number(end) : NaN;
+  if (
+    !Number.isSafeInteger(startEpoch) ||
+    !Number.isSafeInteger(endEpoch) ||
+    startEpoch >= endEpoch
+  ) {
+    return response.status(400).json({ message: 'A valid report date range is required.' });
+  }
+
   try {
     const [expenses] = await pool.execute(
-      'SELECT id, amount, description, category, createdAt FROM expenses WHERE userId = ? ORDER BY createdAt DESC, id DESC',
-      [request.user.userId]
+      `SELECT id, amount, description, category, createdAt
+       FROM expenses
+       WHERE userId = ? AND createdAt >= FROM_UNIXTIME(?) AND createdAt < FROM_UNIXTIME(?)
+       ORDER BY createdAt DESC, id DESC`,
+      [request.user.userId, startEpoch, endEpoch]
     );
     return response.status(200).json({ expenses });
   } catch (error) {
-    return sendServerError(response, 'Fetching expenses', error);
+    return sendServerError(response, 'Fetching expense report', error);
   }
 }
 
@@ -150,4 +214,11 @@ async function deleteExpense(request, response) {
   }
 }
 
-module.exports = { createExpense, getExpenses, deleteExpense, suggestExpenseCategory, getMonthlyInsights };
+module.exports = {
+  createExpense,
+  getExpenses,
+  getExpenseReport,
+  deleteExpense,
+  suggestExpenseCategory,
+  getMonthlyInsights
+};

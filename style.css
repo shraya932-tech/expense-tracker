@@ -169,6 +169,10 @@ td.amount-cell { color: #343b4e; font-weight: 700; }
 .empty-icon { display: grid; width: 39px; height: 39px; place-items: center; margin-bottom: 11px; border-radius: 12px; color: var(--purple); background: #f2f0ff; font-size: 20px; }
 .empty-state strong { color: #454d60; font-size: 13px; }
 .empty-state p { max-width: 245px; margin: 6px 0 0; font-size: 11px; line-height: 1.6; }
+.expenses-loading { margin: 24px 0; color: var(--muted); font-size: 13px; text-align: center; }
+.expense-pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; }
+.expense-pagination span { color: #596174; font-size: 12px; font-weight: 600; }
+.expense-pagination .button:disabled { cursor: not-allowed; }
 .dashboard-note { margin: 18px 0 0; color: #969dad; font-size: 11px; text-align: right; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
 

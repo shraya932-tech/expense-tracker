@@ -217,12 +217,20 @@
             </thead>
             <tbody id="expenseList"></tbody>
           </table>
+          <p class="expenses-loading" id="expensesLoading" role="status" aria-live="polite" hidden>
+            Loading expenses…
+          </p>
           <div class="empty-state" id="emptyState">
             <span class="empty-icon" aria-hidden="true">✦</span>
             <strong>No expenses yet</strong>
             <p>Add your first expense to start seeing where your money goes.</p>
           </div>
         </div>
+        <nav class="expense-pagination" id="expensePagination" aria-label="Expense pages" hidden>
+          <button class="button button-outline button-small" id="previousExpensePage" type="button">Previous</button>
+          <span id="expensePageStatus" aria-live="polite">Page 1 of 1</span>
+          <button class="button button-outline button-small" id="nextExpensePage" type="button">Next</button>
+        </nav>
       </section>
     </section>
     <p class="dashboard-note">Your expenses are securely saved to your account.</p>
