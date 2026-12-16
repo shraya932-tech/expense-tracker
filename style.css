@@ -151,7 +151,10 @@ input:focus, select:focus { border-color: #8e82e5; box-shadow: 0 0 0 3px rgba(10
 .form-actions { display: flex; gap: 9px; margin-top: 21px; }
 .form-actions .button { min-height: 42px; font-size: 13px; }
 .expense-count { border-radius: 20px; padding: 6px 10px; color: #6f668e; background: #f4f2ff; font-size: 11px; font-weight: 600; white-space: nowrap; }
-.expenses-title { margin-bottom: 20px; }
+.expenses-title { flex-wrap: wrap; margin-bottom: 20px; }
+.expense-list-controls { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.page-size-control { display: flex; align-items: center; gap: 7px; color: #788196; font-size: 11px; white-space: nowrap; }
+.page-size-control select { width: auto; min-height: 34px; padding: 0 25px 0 9px; font-size: 12px; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th { padding: 0 11px 11px; color: #99a0af; font-size: 10px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; }
@@ -170,9 +173,13 @@ td.amount-cell { color: #343b4e; font-weight: 700; }
 .empty-state strong { color: #454d60; font-size: 13px; }
 .empty-state p { max-width: 245px; margin: 6px 0 0; font-size: 11px; line-height: 1.6; }
 .expenses-loading { margin: 24px 0; color: var(--muted); font-size: 13px; text-align: center; }
-.expense-pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; }
+.expense-pagination { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
 .expense-pagination span { color: #596174; font-size: 12px; font-weight: 600; }
 .expense-pagination .button:disabled { cursor: not-allowed; }
+.expense-page-numbers { display: flex; flex-wrap: wrap; gap: 5px; }
+.expense-page-number { min-width: 34px; padding: 0 9px; }
+.expense-page-number[aria-current="page"] { border-color: var(--purple); color: #fff; background: var(--purple); }
+.expense-range { margin: 12px 0 0; color: var(--muted); font-size: 11px; text-align: center; }
 .dashboard-note { margin: 18px 0 0; color: #969dad; font-size: 11px; text-align: right; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
 

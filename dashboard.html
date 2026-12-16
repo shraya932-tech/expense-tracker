@@ -208,7 +208,19 @@
             <p class="eyebrow">YOUR ACTIVITY</p>
             <h2 id="expensesTitle">Recent expenses</h2>
           </div>
-          <span class="expense-count" id="expenseCount">0 entries</span>
+          <div class="expense-list-controls">
+            <span class="expense-count" id="expenseCount">0 entries</span>
+            <label class="page-size-control" for="expensePageSize">
+              Expenses per page
+              <select id="expensePageSize">
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+            </label>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
@@ -228,9 +240,11 @@
         </div>
         <nav class="expense-pagination" id="expensePagination" aria-label="Expense pages" hidden>
           <button class="button button-outline button-small" id="previousExpensePage" type="button">Previous</button>
+          <div class="expense-page-numbers" id="expensePageNumbers" aria-label="Choose a page"></div>
           <span id="expensePageStatus" aria-live="polite">Page 1 of 1</span>
           <button class="button button-outline button-small" id="nextExpensePage" type="button">Next</button>
         </nav>
+        <p class="expense-range" id="expenseRange" aria-live="polite">Showing 0-0 of 0 expenses</p>
       </section>
     </section>
     <p class="dashboard-note">Your expenses are securely saved to your account.</p>

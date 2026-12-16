@@ -14,7 +14,10 @@
   const expensePagination = document.getElementById('expensePagination');
   const previousExpensePageButton = document.getElementById('previousExpensePage');
   const nextExpensePageButton = document.getElementById('nextExpensePage');
+  const expensePageNumbers = document.getElementById('expensePageNumbers');
   const expensePageStatus = document.getElementById('expensePageStatus');
+  const expenseRange = document.getElementById('expenseRange');
+  const expensePageSizeSelect = document.getElementById('expensePageSize');
   const emptyState = document.getElementById('emptyState');
   const logoutButton = document.getElementById('logoutButton');
   const premiumButton = document.getElementById('premiumButton');
@@ -45,12 +48,31 @@
   const downloadReportButton = document.getElementById('downloadReportButton');
   const downloadReportLabel = document.getElementById('downloadReportLabel');
   const reportAccessNote = document.getElementById('reportAccessNote');
+  const expensePageSizeStorageKey = 'expenseTrackerPageSize';
+  const supportedExpensePageSizes = new Set([5, 10, 25, 50, 100]);
+  function getSavedExpensePageSize() {
+    try {
+      const savedPageSize = window.localStorage.getItem(expensePageSizeStorageKey);
+      const parsedPageSize = Number(savedPageSize);
+      return String(parsedPageSize) === savedPageSize && supportedExpensePageSizes.has(parsedPageSize)
+        ? parsedPageSize
+        : 10;
+    } catch {
+      return 10;
+    }
+  }
+
   let expenses = [];
   let totalExpenseAmount = 0;
+  let expensePageSize = getSavedExpensePageSize();
+  let isLoadingExpenses = false;
+  let expenseRequestId = 0;
+  expensePageSizeSelect.value = String(expensePageSize);
   let pagination = {
     currentPage: 1,
     totalPages: 0,
     totalExpenses: 0,
+    limit: expensePageSize,
     hasNextPage: false,
     hasPreviousPage: false,
     nextPage: null,
@@ -76,6 +98,36 @@
     return Number.isNaN(date.getTime())
       ? 'Unknown date'
       : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  }
+
+  function renderExpensePagination() {
+    const { currentPage, totalPages, totalExpenses, hasNextPage, hasPreviousPage } = pagination;
+    const startExpense = totalExpenses === 0 ? 0 : (currentPage - 1) * expensePageSize + 1;
+    const endExpense = Math.min(currentPage * expensePageSize, totalExpenses);
+    expenseRange.textContent = `Showing ${startExpense}-${endExpense} of ${totalExpenses} expenses`;
+    expensePagination.hidden = totalPages === 0;
+    expensePageStatus.textContent = `Page ${currentPage} of ${totalPages}`;
+    previousExpensePageButton.disabled = isLoadingExpenses || !hasPreviousPage;
+    nextExpensePageButton.disabled = isLoadingExpenses || !hasNextPage;
+    expensePageSizeSelect.disabled = isLoadingExpenses;
+
+    expensePageNumbers.replaceChildren();
+    const visiblePageCount = 5;
+    const firstPage = Math.max(
+      1,
+      Math.min(currentPage - Math.floor(visiblePageCount / 2), totalPages - visiblePageCount + 1)
+    );
+    const lastPage = Math.min(totalPages, firstPage + visiblePageCount - 1);
+    for (let page = firstPage; page <= lastPage; page += 1) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button button-outline button-small expense-page-number';
+      button.textContent = String(page);
+      button.disabled = isLoadingExpenses || page === currentPage;
+      if (page === currentPage) button.setAttribute('aria-current', 'page');
+      button.addEventListener('click', () => loadExpenses(page));
+      expensePageNumbers.append(button);
+    }
   }
 
   function renderExpenses() {
@@ -116,10 +168,7 @@
     document.getElementById('expenseCount').textContent =
       `${pagination.totalExpenses} ${pagination.totalExpenses === 1 ? 'entry' : 'entries'}`;
     emptyState.hidden = expenses.length > 0;
-    expensePagination.hidden = pagination.totalPages === 0;
-    expensePageStatus.textContent = `Page ${pagination.currentPage} of ${pagination.totalPages}`;
-    previousExpensePageButton.disabled = !pagination.hasPreviousPage;
-    nextExpensePageButton.disabled = !pagination.hasNextPage;
+    renderExpensePagination();
     if (!reportsSection.hidden) renderFinancialReport();
   }
 
@@ -341,14 +390,18 @@
   }
 
   async function loadExpenses(page = 1) {
+    const requestId = ++expenseRequestId;
+    isLoadingExpenses = true;
     expensesLoading.hidden = false;
     emptyState.hidden = true;
-    previousExpensePageButton.disabled = true;
-    nextExpensePageButton.disabled = true;
+    renderExpensePagination();
     try {
-      const response = await authorizedFetch(`/api/expenses?page=${encodeURIComponent(page)}`);
-      if (!response) return false;
+      const response = await authorizedFetch(
+        `/api/expenses?page=${encodeURIComponent(page)}&limit=${encodeURIComponent(expensePageSize)}`
+      );
+      if (!response || requestId !== expenseRequestId) return false;
       const result = await parseResponse(response);
+      if (requestId !== expenseRequestId) return false;
       if (!response.ok) {
         showMessage(dashboardMessage, result.message || 'Could not load expenses.', 'error');
         return false;
@@ -356,6 +409,7 @@
       if (
         !Array.isArray(result.expenses) ||
         !result.pagination ||
+        result.pagination.limit !== expensePageSize ||
         typeof result.totalAmount !== 'string' ||
         !Number.isFinite(Number(result.totalAmount))
       ) {
@@ -367,6 +421,7 @@
       renderExpenses();
       return true;
     } catch (error) {
+      if (requestId !== expenseRequestId) return false;
       showMessage(
         dashboardMessage,
         error.message === 'The server returned invalid expense pagination data.'
@@ -376,10 +431,10 @@
       );
       return false;
     } finally {
-      expensesLoading.hidden = true;
-      if (pagination.totalPages > 0) {
-        previousExpensePageButton.disabled = !pagination.hasPreviousPage;
-        nextExpensePageButton.disabled = !pagination.hasNextPage;
+      if (requestId === expenseRequestId) {
+        isLoadingExpenses = false;
+        expensesLoading.hidden = true;
+        renderExpensePagination();
       }
     }
   }
@@ -640,6 +695,22 @@
   });
   nextExpensePageButton.addEventListener('click', () => {
     if (pagination.hasNextPage) loadExpenses(pagination.nextPage);
+  });
+  expensePageSizeSelect.addEventListener('change', () => {
+    const selectedPageSize = Number(expensePageSizeSelect.value);
+    if (!supportedExpensePageSizes.has(selectedPageSize)) {
+      expensePageSizeSelect.value = String(expensePageSize);
+      showMessage(expenseMessage, 'Choose a supported number of expenses per page.', 'error');
+      return;
+    }
+
+    expensePageSize = selectedPageSize;
+    try {
+      window.localStorage.setItem(expensePageSizeStorageKey, String(expensePageSize));
+    } catch {
+      showMessage(expenseMessage, 'The page size could not be saved in this browser.', 'error');
+    }
+    loadExpenses(1);
   });
   premiumButton.addEventListener('click', buyPremiumMembership);
   reportsButton.addEventListener('click', () => {

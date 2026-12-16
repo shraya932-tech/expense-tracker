@@ -97,11 +97,13 @@ test('expense creation validates input and uses the authenticated user id', asyn
 
 test('expense pagination counts and fetches only the authenticated user records', async () => {
   const scenarios = [
-    { page: '1', count: 4, rowCount: 4, currentPage: 1, totalPages: 1, offset: 0 },
-    { page: undefined, count: 10, rowCount: 10, currentPage: 1, totalPages: 1, offset: 0 },
-    { page: '2', count: 25, rowCount: 10, currentPage: 2, totalPages: 3, offset: 10 },
-    { page: '99', count: 25, rowCount: 5, currentPage: 3, totalPages: 3, offset: 20 },
-    { page: '1', count: 0, rowCount: 0, currentPage: 1, totalPages: 0, offset: 0 }
+    { page: '1', limit: '5', count: 4, rowCount: 4, currentPage: 1, totalPages: 1, offset: 0 },
+    { page: undefined, limit: undefined, count: 10, rowCount: 10, currentPage: 1, totalPages: 1, offset: 0 },
+    { page: '2', limit: '25', count: 51, rowCount: 25, currentPage: 2, totalPages: 3, offset: 25 },
+    { page: '2', limit: '50', count: 100, rowCount: 50, currentPage: 2, totalPages: 2, offset: 50 },
+    { page: '2', limit: '100', count: 201, rowCount: 100, currentPage: 2, totalPages: 3, offset: 100 },
+    { page: '99', limit: '10', count: 25, rowCount: 5, currentPage: 3, totalPages: 3, offset: 20 },
+    { page: '1', limit: '5', count: 0, rowCount: 0, currentPage: 1, totalPages: 0, offset: 0 }
   ];
 
   for (const scenario of scenarios) {
@@ -121,7 +123,10 @@ test('expense pagination counts and fetches only the authenticated user records'
     });
     try {
       const result = await callHandler(getExpenses, {
-        query: scenario.page === undefined ? {} : { page: scenario.page },
+        query: {
+          ...(scenario.page === undefined ? {} : { page: scenario.page }),
+          ...(scenario.limit === undefined ? {} : { limit: scenario.limit })
+        },
         user: { userId: 22 }
       });
       assert.equal(result.statusCode, 200);
@@ -131,7 +136,7 @@ test('expense pagination counts and fetches only the authenticated user records'
         currentPage: scenario.currentPage,
         totalPages: scenario.totalPages,
         totalExpenses: scenario.count,
-        limit: 10,
+        limit: scenario.limit === undefined ? 10 : Number(scenario.limit),
         hasNextPage: scenario.currentPage < scenario.totalPages,
         hasPreviousPage: scenario.currentPage > 1,
         nextPage: scenario.currentPage < scenario.totalPages ? scenario.currentPage + 1 : null,
@@ -142,7 +147,11 @@ test('expense pagination counts and fetches only the authenticated user records'
       assert.match(queries[1].sql, /WHERE userId = \?/);
       assert.match(queries[1].sql, /ORDER BY createdAt DESC, id DESC/);
       assert.match(queries[1].sql, /LIMIT \? OFFSET \?/);
-      assert.deepEqual(queries[1].values, [22, 10, scenario.offset]);
+      assert.deepEqual(queries[1].values, [
+        22,
+        scenario.limit === undefined ? 10 : Number(scenario.limit),
+        scenario.offset
+      ]);
     } finally {
       restore();
     }
@@ -156,10 +165,24 @@ test('expense pagination rejects invalid page numbers without querying the datab
     return [[]];
   });
   try {
-    for (const page of ['0', '-1', 'abc', '1.5', '01', '9007199254740992']) {
-      const result = await callHandler(getExpenses, { query: { page } });
+    for (const query of [
+      { page: '0' },
+      { page: '-1' },
+      { page: 'abc' },
+      { page: '1.5' },
+      { page: '01' },
+      { page: '9007199254740992' },
+      { limit: '0' },
+      { limit: '4' },
+      { limit: '6' },
+      { limit: '101' },
+      { limit: '10.5' },
+      { limit: 'abc' },
+      { limit: '010' }
+    ]) {
+      const result = await callHandler(getExpenses, { query });
       assert.equal(result.statusCode, 400);
-      assert.equal(result.body.message, 'Page must be a positive integer.');
+      assert.match(result.body.message, /positive integer/);
     }
     assert.equal(queryCount, 0);
   } finally {

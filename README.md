@@ -69,7 +69,7 @@ Check database connectivity at **http://localhost:5000/api/health**. It should r
 - `POST /password/forgotpassword` validates an email address and creates a single-use reset request for an existing account. It sends a reset link through Brevo and returns a generic response to avoid disclosing whether an account exists.
 - `GET /password/resetpassword/:id` serves the reset page; the page validates the UUID through `GET /password/resetpassword/:id/validate`.
 - `POST /password/resetpassword/:id` accepts `password` and `confirmPassword`; the password hash update and reset-token deactivation occur in one MySQL transaction.
-- `GET /api/expenses?page=1` requires a Bearer token and returns up to 10 expenses for the authenticated user, ordered newest first, with `pagination` metadata and the user's total expense amount. Invalid page numbers return `400`; page numbers past the last page resolve to the last page, and an empty account returns an empty list with zero total pages.
+- `GET /api/expenses?page=1&limit=10` requires a Bearer token and returns the authenticated user's expenses, ordered newest first, with `pagination` metadata and the user's total expense amount. Supported limits are 5, 10, 25, 50, and 100 (default 10). Invalid page or limit values return `400`; page numbers past the last page resolve to the last page, and an empty account returns an empty list with zero total pages. The dashboard saves the selected page size in browser local storage.
 - `GET /api/expenses/report?start=<unix-seconds>&end=<unix-seconds>` requires a Bearer token and returns only that user's expenses in the selected report interval. The dashboard uses this date-filtered endpoint to preserve financial reports while the recent-expenses list is paginated.
 - `POST /api/expenses` requires a Bearer token and accepts `amount`, `description`, and `category`.
 - `DELETE /api/expenses/:id` requires a Bearer token and deletes only when both the expense ID and authenticated user ID match. Expense creation and deletion use MySQL transactions, and a failed write is rolled back.
@@ -125,7 +125,7 @@ For a new database, `database.sql` creates the `ForgotPasswordRequests` table. E
 2. Add an expense and confirm it appears in the table and total.
 3. Refresh the dashboard; the expense should remain because it is stored in MySQL.
 4. Delete the expense and confirm it disappears. Cancel the confirmation once to verify it remains.
-5. Use Previous/Next on the dashboard to navigate the 10-expense pages. The controls disable at the first and last pages; the list loading state and empty state are shown as appropriate.
+5. Select 5, 10, 25, 50, or 100 expenses per page and use the page controls to navigate. The selected page size persists after refresh; controls disable at the first and last pages, and the list loading and empty states are shown as appropriate.
 6. Log in with a second account; it must not see the first account's expenses. A delete request for another user's expense returns `404`.
 7. Log out, then open `/dashboard.html` or call `/api/expenses`; the page redirects to login and the API returns `401`.
 8. Check expense rows with:
